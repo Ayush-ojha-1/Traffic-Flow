@@ -1,0 +1,75 @@
+<?xml version='1.0' encoding='utf-8'?>
+<additional xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/additional_file.xsd">
+  <inductionLoop id="e1_J1_-5001_l1" lane="-5001_1" pos="716.61" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J1_-5001_l1" lane="-5001_1" pos="0.50" length="717.61" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J1_-5001_l2" lane="-5001_2" pos="716.61" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J1_-5001_l2" lane="-5001_2" pos="0.50" length="717.61" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J1_-5006_l1" lane="-5006_1" pos="228.20" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J1_-5006_l1" lane="-5006_1" pos="0.50" length="229.20" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J1_5000_l1" lane="5000_1" pos="316.55" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J1_5000_l1" lane="5000_1" pos="0.50" length="317.55" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J1_5000_l2" lane="5000_2" pos="316.55" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J1_5000_l2" lane="5000_2" pos="0.50" length="317.55" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J1_5005_l1" lane="5005_1" pos="235.51" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J1_5005_l1" lane="5005_1" pos="0.50" length="236.51" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J1_-5000_l1" lane="-5000_1" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J1_-5000_l2" lane="-5000_2" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J1_-5005_l1" lane="-5005_1" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J1_5001_l1" lane="5001_1" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J1_5001_l2" lane="5001_2" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J1_5006_l1" lane="5006_1" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J2_-5002_l1" lane="-5002_1" pos="716.62" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J2_-5002_l1" lane="-5002_1" pos="0.50" length="717.62" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J2_-5002_l2" lane="-5002_2" pos="716.62" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J2_-5002_l2" lane="-5002_2" pos="0.50" length="717.62" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J2_-5009_l1" lane="-5009_1" pos="228.20" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J2_-5009_l1" lane="-5009_1" pos="0.50" length="229.20" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J2_5001_l1" lane="5001_1" pos="716.61" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J2_5001_l1" lane="5001_1" pos="0.50" length="717.61" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J2_5001_l2" lane="5001_2" pos="716.61" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J2_5001_l2" lane="5001_2" pos="0.50" length="717.61" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J2_5008_l1" lane="5008_1" pos="235.51" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J2_5008_l1" lane="5008_1" pos="0.50" length="236.51" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J2_-5001_l1" lane="-5001_1" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J2_-5001_l2" lane="-5001_2" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J2_-5008_l1" lane="-5008_1" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J2_5002_l1" lane="5002_1" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J2_5002_l2" lane="5002_2" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J2_5009_l1" lane="5009_1" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J3_-5003_l1" lane="-5003_1" pos="716.63" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J3_-5003_l1" lane="-5003_1" pos="0.50" length="717.63" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J3_-5003_l2" lane="-5003_2" pos="716.63" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J3_-5003_l2" lane="-5003_2" pos="0.50" length="717.63" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J3_-5012_l1" lane="-5012_1" pos="228.20" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J3_-5012_l1" lane="-5012_1" pos="0.50" length="229.20" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J3_5002_l1" lane="5002_1" pos="716.62" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J3_5002_l1" lane="5002_1" pos="0.50" length="717.62" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J3_5002_l2" lane="5002_2" pos="716.62" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J3_5002_l2" lane="5002_2" pos="0.50" length="717.62" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J3_5011_l1" lane="5011_1" pos="235.52" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J3_5011_l1" lane="5011_1" pos="0.50" length="236.52" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J3_-5002_l1" lane="-5002_1" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J3_-5002_l2" lane="-5002_2" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J3_-5011_l1" lane="-5011_1" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J3_5003_l1" lane="5003_1" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J3_5003_l2" lane="5003_2" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J3_5012_l1" lane="5012_1" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J4_-5004_l1" lane="-5004_1" pos="316.56" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J4_-5004_l1" lane="-5004_1" pos="0.50" length="317.56" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J4_-5004_l2" lane="-5004_2" pos="316.56" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J4_-5004_l2" lane="-5004_2" pos="0.50" length="317.56" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J4_-5015_l1" lane="-5015_1" pos="228.21" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J4_-5015_l1" lane="-5015_1" pos="0.50" length="229.21" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J4_5003_l1" lane="5003_1" pos="716.63" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J4_5003_l1" lane="5003_1" pos="0.50" length="717.63" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J4_5003_l2" lane="5003_2" pos="716.63" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J4_5003_l2" lane="5003_2" pos="0.50" length="717.63" freq="1" file="../outputs/detectors_out.xml" />
+  <inductionLoop id="e1_J4_5014_l1" lane="5014_1" pos="235.50" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_in_J4_5014_l1" lane="5014_1" pos="0.50" length="236.50" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J4_-5003_l1" lane="-5003_1" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J4_-5003_l2" lane="-5003_2" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J4_-5014_l1" lane="-5014_1" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J4_5004_l1" lane="5004_1" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J4_5004_l2" lane="5004_2" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+  <laneAreaDetector id="e2_out_J4_5015_l1" lane="5015_1" pos="0.50" length="150.00" freq="1" file="../outputs/detectors_out.xml" />
+</additional>

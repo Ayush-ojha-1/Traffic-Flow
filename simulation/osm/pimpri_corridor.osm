@@ -1,0 +1,256 @@
+<?xml version='1.0' encoding='utf-8'?>
+<osm version="0.6" generator="pravah-extract-osm">
+  <bounds minlat="18.615118" minlon="73.796150" maxlat="18.630950" maxlon="73.823600" />
+  <node id="1000" lat="18.6291444" lon="73.7981000" visible="true" version="1" />
+  <node id="1001" lat="18.6279000" lon="73.8009000" visible="true" version="1">
+    <tag k="highway" v="traffic_signals" />
+    <tag k="name" v="Pimpri Chowk" />
+  </node>
+  <node id="1002" lat="18.6299500" lon="73.8018500" visible="true" version="1" />
+  <node id="1003" lat="18.6258500" lon="73.7999500" visible="true" version="1" />
+  <node id="1004" lat="18.6251000" lon="73.8072000" visible="true" version="1">
+    <tag k="highway" v="traffic_signals" />
+    <tag k="name" v="Sant Tukaram Nagar Metro" />
+  </node>
+  <node id="1005" lat="18.6271500" lon="73.8081500" visible="true" version="1" />
+  <node id="1006" lat="18.6230500" lon="73.8062500" visible="true" version="1" />
+  <node id="1007" lat="18.6223000" lon="73.8135000" visible="true" version="1">
+    <tag k="highway" v="traffic_signals" />
+    <tag k="name" v="Vallabhnagar ST Stand" />
+  </node>
+  <node id="1008" lat="18.6243500" lon="73.8144500" visible="true" version="1" />
+  <node id="1009" lat="18.6202500" lon="73.8125500" visible="true" version="1" />
+  <node id="1010" lat="18.6195000" lon="73.8198000" visible="true" version="1">
+    <tag k="highway" v="traffic_signals" />
+    <tag k="name" v="Kasarwadi / Nashik Phata Approach" />
+  </node>
+  <node id="1011" lat="18.6215500" lon="73.8207500" visible="true" version="1" />
+  <node id="1012" lat="18.6174500" lon="73.8188500" visible="true" version="1" />
+  <node id="1013" lat="18.6182556" lon="73.8226000" visible="true" version="1" />
+  <node id="1014" lat="18.6270944" lon="73.7971500" visible="true" version="1" />
+  <node id="1015" lat="18.6162056" lon="73.8216500" visible="true" version="1" />
+  <node id="1016" lat="18.6245175" lon="73.7993325" visible="true" version="1" />
+  <node id="1017" lat="18.6217175" lon="73.8056325" visible="true" version="1" />
+  <node id="1018" lat="18.6189175" lon="73.8119325" visible="true" version="1" />
+  <node id="1019" lat="18.6161175" lon="73.8182325" visible="true" version="1" />
+  <way id="5000" visible="true" version="1">
+    <nd ref="1000" />
+    <nd ref="1001" />
+    <tag k="highway" v="primary" />
+    <tag k="name" v="Old Mumbai-Pune Highway (Pimpri Corridor)" />
+    <tag k="lanes" v="4" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="50" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="5001" visible="true" version="1">
+    <nd ref="1001" />
+    <nd ref="1004" />
+    <tag k="highway" v="primary" />
+    <tag k="name" v="Old Mumbai-Pune Highway (Pimpri Corridor)" />
+    <tag k="lanes" v="4" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="50" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="5002" visible="true" version="1">
+    <nd ref="1004" />
+    <nd ref="1007" />
+    <tag k="highway" v="primary" />
+    <tag k="name" v="Old Mumbai-Pune Highway (Pimpri Corridor)" />
+    <tag k="lanes" v="4" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="50" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="5003" visible="true" version="1">
+    <nd ref="1007" />
+    <nd ref="1010" />
+    <tag k="highway" v="primary" />
+    <tag k="name" v="Old Mumbai-Pune Highway (Pimpri Corridor)" />
+    <tag k="lanes" v="4" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="50" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="5004" visible="true" version="1">
+    <nd ref="1010" />
+    <nd ref="1013" />
+    <tag k="highway" v="primary" />
+    <tag k="name" v="Old Mumbai-Pune Highway (Pimpri Corridor)" />
+    <tag k="lanes" v="4" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="50" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="5005" visible="true" version="1">
+    <nd ref="1002" />
+    <nd ref="1001" />
+    <tag k="highway" v="secondary" />
+    <tag k="lanes" v="2" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="40" />
+    <tag k="sidewalk" v="both" />
+    <tag k="name" v="Pimpri Chowk North Arm" />
+  </way>
+  <way id="5006" visible="true" version="1">
+    <nd ref="1001" />
+    <nd ref="1003" />
+    <tag k="highway" v="secondary" />
+    <tag k="lanes" v="2" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="40" />
+    <tag k="sidewalk" v="both" />
+    <tag k="name" v="Pimpri Chowk South Arm" />
+  </way>
+  <way id="5007" visible="true" version="1">
+    <nd ref="1003" />
+    <nd ref="1016" />
+    <tag k="highway" v="secondary" />
+    <tag k="lanes" v="2" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="40" />
+    <tag k="sidewalk" v="both" />
+    <tag k="name" v="Pimpri Chowk South Stub" />
+  </way>
+  <way id="5008" visible="true" version="1">
+    <nd ref="1005" />
+    <nd ref="1004" />
+    <tag k="highway" v="secondary" />
+    <tag k="lanes" v="2" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="40" />
+    <tag k="sidewalk" v="both" />
+    <tag k="name" v="Sant Tukaram Nagar Metro North Arm" />
+  </way>
+  <way id="5009" visible="true" version="1">
+    <nd ref="1004" />
+    <nd ref="1006" />
+    <tag k="highway" v="secondary" />
+    <tag k="lanes" v="2" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="40" />
+    <tag k="sidewalk" v="both" />
+    <tag k="name" v="Sant Tukaram Nagar Metro South Arm" />
+  </way>
+  <way id="5010" visible="true" version="1">
+    <nd ref="1006" />
+    <nd ref="1017" />
+    <tag k="highway" v="secondary" />
+    <tag k="lanes" v="2" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="40" />
+    <tag k="sidewalk" v="both" />
+    <tag k="name" v="Sant Tukaram Nagar Metro South Stub" />
+  </way>
+  <way id="5011" visible="true" version="1">
+    <nd ref="1008" />
+    <nd ref="1007" />
+    <tag k="highway" v="secondary" />
+    <tag k="lanes" v="2" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="40" />
+    <tag k="sidewalk" v="both" />
+    <tag k="name" v="Vallabhnagar ST Stand North Arm" />
+  </way>
+  <way id="5012" visible="true" version="1">
+    <nd ref="1007" />
+    <nd ref="1009" />
+    <tag k="highway" v="secondary" />
+    <tag k="lanes" v="2" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="40" />
+    <tag k="sidewalk" v="both" />
+    <tag k="name" v="Vallabhnagar ST Stand South Arm" />
+  </way>
+  <way id="5013" visible="true" version="1">
+    <nd ref="1009" />
+    <nd ref="1018" />
+    <tag k="highway" v="secondary" />
+    <tag k="lanes" v="2" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="40" />
+    <tag k="sidewalk" v="both" />
+    <tag k="name" v="Vallabhnagar ST Stand South Stub" />
+  </way>
+  <way id="5014" visible="true" version="1">
+    <nd ref="1011" />
+    <nd ref="1010" />
+    <tag k="highway" v="secondary" />
+    <tag k="lanes" v="2" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="40" />
+    <tag k="sidewalk" v="both" />
+    <tag k="name" v="Kasarwadi / Nashik Phata Approach North Arm" />
+  </way>
+  <way id="5015" visible="true" version="1">
+    <nd ref="1010" />
+    <nd ref="1012" />
+    <tag k="highway" v="secondary" />
+    <tag k="lanes" v="2" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="40" />
+    <tag k="sidewalk" v="both" />
+    <tag k="name" v="Kasarwadi / Nashik Phata Approach South Arm" />
+  </way>
+  <way id="5016" visible="true" version="1">
+    <nd ref="1012" />
+    <nd ref="1019" />
+    <tag k="highway" v="secondary" />
+    <tag k="lanes" v="2" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="40" />
+    <tag k="sidewalk" v="both" />
+    <tag k="name" v="Kasarwadi / Nashik Phata Approach South Stub" />
+  </way>
+  <way id="5017" visible="true" version="1">
+    <nd ref="1014" />
+    <nd ref="1003" />
+    <tag k="highway" v="secondary" />
+    <tag k="name" v="Sant Tukaram Nagar Service Bypass" />
+    <tag k="lanes" v="2" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="40" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="5018" visible="true" version="1">
+    <nd ref="1003" />
+    <nd ref="1006" />
+    <tag k="highway" v="secondary" />
+    <tag k="name" v="Sant Tukaram Nagar Service Bypass" />
+    <tag k="lanes" v="2" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="40" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="5019" visible="true" version="1">
+    <nd ref="1006" />
+    <nd ref="1009" />
+    <tag k="highway" v="secondary" />
+    <tag k="name" v="Sant Tukaram Nagar Service Bypass" />
+    <tag k="lanes" v="2" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="40" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="5020" visible="true" version="1">
+    <nd ref="1009" />
+    <nd ref="1012" />
+    <tag k="highway" v="secondary" />
+    <tag k="name" v="Sant Tukaram Nagar Service Bypass" />
+    <tag k="lanes" v="2" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="40" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="5021" visible="true" version="1">
+    <nd ref="1012" />
+    <nd ref="1015" />
+    <tag k="highway" v="secondary" />
+    <tag k="name" v="Sant Tukaram Nagar Service Bypass" />
+    <tag k="lanes" v="2" />
+    <tag k="oneway" v="no" />
+    <tag k="maxspeed" v="40" />
+    <tag k="sidewalk" v="both" />
+  </way>
+</osm>

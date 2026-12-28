@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<additional xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/additional_file.xsd">
+    <!-- Calibrated Mixed Indian Urban Fleet (Indo-HCM 2017 / IRC:106-1990) -->
+    <!-- Sublane lateral-resolution = 0.8 m enables non-lane filtering & weaving -->
+
+    <vType id="two_wheeler" vClass="motorcycle"
+           length="2.0" width="0.8" minGap="1.0" minGapLat="0.3"
+           accel="2.8" decel="4.5" maxSpeed="13.9"
+           latAlignment="arbitrary" lcPushy="0.8" lcStrategic="1.0"
+           color="0,200,255" guiShape="motorcycle"/>
+
+    <vType id="auto_rickshaw" vClass="passenger"
+           length="2.6" width="1.4" minGap="1.2" minGapLat="0.4"
+           accel="2.0" decel="4.0" maxSpeed="11.1"
+           latAlignment="left" lcPushy="0.6" lcStrategic="0.8"
+           color="255,215,0" guiShape="passenger/hatchback"/>
+
+    <vType id="car" vClass="passenger"
+           length="4.2" width="1.8" minGap="2.0" minGapLat="0.5"
+           accel="2.6" decel="4.5" maxSpeed="15.3"
+           latAlignment="center" lcPushy="0.3" lcStrategic="0.7"
+           color="220,220,220" guiShape="passenger"/>
+
+    <vType id="bus" vClass="bus"
+           length="10.5" width="2.5" minGap="2.5" minGapLat="0.6"
+           accel="1.2" decel="3.5" maxSpeed="12.5"
+           latAlignment="left" lcPushy="0.1" lcStrategic="0.5"
+           color="220,50,50" guiShape="bus"/>
+
+    <vType id="ambulance" vClass="emergency"
+           length="5.5" width="2.0" minGap="1.5" minGapLat="0.4"
+           accel="3.2" decel="5.0" maxSpeed="18.0" speedFactor="1.25"
+           latAlignment="center" lcPushy="0.9"
+           color="255,255,255" guiShape="emergency"/>
+
+    <vType id="pedestrian" vClass="pedestrian"
+           length="0.5" width="0.5" maxSpeed="1.25"
+           color="50,205,50"/>
+</additional>
