@@ -14,6 +14,8 @@ frontend/.vite/
 
 # Simulation & local runtime outputs
 simulation/outputs/
+simulation/scenarios/*.rou.xml
+data/benchmarks/*_timeseries.json
 data/pravah.db
 *.log
 *.tmp

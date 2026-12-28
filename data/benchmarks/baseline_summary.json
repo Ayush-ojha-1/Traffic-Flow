@@ -1,0 +1,86 @@
+[
+  {
+    "run_id": "baseline_offpeak_seed42",
+    "controller": "webster_fixed",
+    "scenario": "offpeak",
+    "seed": 42,
+    "duration_sec": 3600,
+    "fault_config": {
+      "dropout_pct": 0.0,
+      "noise_std_pct": 0.0,
+      "blocked_exit_junc": null
+    },
+    "metrics": {
+      "avg_waiting_time_sec": 25.939,
+      "mean_queue_length_veh": 0.84,
+      "max_queue_length_m": 75.357,
+      "avg_pedestrian_delay_sec": 23.234,
+      "max_pedestrian_delay_sec": 52.0,
+      "throughput_veh_per_hr": 1491.0,
+      "spillback_lockup_seconds": 0,
+      "emergency_travel_time_sec": null,
+      "vehicles_loaded": 1628,
+      "vehicles_departed": 1627,
+      "vehicles_arrived": 1491,
+      "vehicles_teleported": 0,
+      "vehicles_never_entered": 1,
+      "vehicles_never_finished": 136
+    }
+  },
+  {
+    "run_id": "baseline_peak_seed42",
+    "controller": "webster_fixed",
+    "scenario": "peak",
+    "seed": 42,
+    "duration_sec": 3600,
+    "fault_config": {
+      "dropout_pct": 0.0,
+      "noise_std_pct": 0.0,
+      "blocked_exit_junc": null
+    },
+    "metrics": {
+      "avg_waiting_time_sec": 51.052,
+      "mean_queue_length_veh": 4.277,
+      "max_queue_length_m": 374.857,
+      "avg_pedestrian_delay_sec": 21.658,
+      "max_pedestrian_delay_sec": 132.0,
+      "throughput_veh_per_hr": 2174.0,
+      "spillback_lockup_seconds": 0,
+      "emergency_travel_time_sec": null,
+      "vehicles_loaded": 2570,
+      "vehicles_departed": 2462,
+      "vehicles_arrived": 2174,
+      "vehicles_teleported": 2,
+      "vehicles_never_entered": 108,
+      "vehicles_never_finished": 288
+    }
+  },
+  {
+    "run_id": "baseline_event_seed42",
+    "controller": "webster_fixed",
+    "scenario": "event",
+    "seed": 42,
+    "duration_sec": 3600,
+    "fault_config": {
+      "dropout_pct": 0.0,
+      "noise_std_pct": 0.0,
+      "blocked_exit_junc": null
+    },
+    "metrics": {
+      "avg_waiting_time_sec": 52.224,
+      "mean_queue_length_veh": 4.535,
+      "max_queue_length_m": 391.464,
+      "avg_pedestrian_delay_sec": 21.18,
+      "max_pedestrian_delay_sec": 55.0,
+      "throughput_veh_per_hr": 2109.0,
+      "spillback_lockup_seconds": 0,
+      "emergency_travel_time_sec": null,
+      "vehicles_loaded": 2478,
+      "vehicles_departed": 2362,
+      "vehicles_arrived": 2109,
+      "vehicles_teleported": 0,
+      "vehicles_never_entered": 116,
+      "vehicles_never_finished": 253
+    }
+  }
+]
