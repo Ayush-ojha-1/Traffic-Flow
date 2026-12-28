@@ -1,0 +1,631 @@
+{
+  "corridor_name": "Pimpri-Sant Tukaram Nagar Arterial Corridor",
+  "city": "Pimpri-Chinchwad, Pune, Maharashtra",
+  "sublane_resolution_m": 0.8,
+  "e2_in_coverage": "full_incoming_lane",
+  "pcu_standard": "IRC:106-1990 (>=10% urban composition)",
+  "junctions": [
+    {
+      "id": "J1",
+      "sumo_node_id": "1001",
+      "sumo_tls_id": "1001",
+      "name": "Pimpri Chowk",
+      "lat": 18.627921,
+      "lon": 73.800915,
+      "signal_source": "assumed_corridor_model",
+      "real_signal_verified_on_map": false,
+      "incoming_edges": [
+        {
+          "edge_id": "-5001",
+          "length_m": 718.61,
+          "num_lanes": 2,
+          "from_node": "1004"
+        },
+        {
+          "edge_id": "-5006",
+          "length_m": 230.2,
+          "num_lanes": 1,
+          "from_node": "1003"
+        },
+        {
+          "edge_id": "5000",
+          "length_m": 318.55,
+          "num_lanes": 2,
+          "from_node": "1000"
+        },
+        {
+          "edge_id": "5005",
+          "length_m": 237.51,
+          "num_lanes": 1,
+          "from_node": "1002"
+        }
+      ],
+      "exit_edges": [
+        {
+          "edge_id": "-5000",
+          "length_m": 318.55,
+          "num_lanes": 2,
+          "to_node": "1000"
+        },
+        {
+          "edge_id": "-5005",
+          "length_m": 237.51,
+          "num_lanes": 1,
+          "to_node": "1002"
+        },
+        {
+          "edge_id": "5001",
+          "length_m": 718.61,
+          "num_lanes": 2,
+          "to_node": "1004"
+        },
+        {
+          "edge_id": "5006",
+          "length_m": 230.2,
+          "num_lanes": 1,
+          "to_node": "1003"
+        }
+      ],
+      "crosswalks": [
+        ":1001_c0",
+        ":1001_c1",
+        ":1001_c2",
+        ":1001_c3"
+      ],
+      "detectors": {
+        "e1": [
+          "e1_J1_-5001_l1",
+          "e1_J1_-5001_l2",
+          "e1_J1_-5006_l1",
+          "e1_J1_5000_l1",
+          "e1_J1_5000_l2",
+          "e1_J1_5005_l1"
+        ],
+        "e2_in": [
+          "e2_in_J1_-5001_l1",
+          "e2_in_J1_-5001_l2",
+          "e2_in_J1_-5006_l1",
+          "e2_in_J1_5000_l1",
+          "e2_in_J1_5000_l2",
+          "e2_in_J1_5005_l1"
+        ],
+        "e2_out": [
+          "e2_out_J1_-5000_l1",
+          "e2_out_J1_-5000_l2",
+          "e2_out_J1_-5005_l1",
+          "e2_out_J1_5001_l1",
+          "e2_out_J1_5001_l2",
+          "e2_out_J1_5006_l1"
+        ]
+      },
+      "tls_phases": [
+        {
+          "index": 0,
+          "duration": 37.0,
+          "state": "rrrgGGgrrrgGGgGrGr",
+          "type": "GREEN"
+        },
+        {
+          "index": 1,
+          "duration": 5.0,
+          "state": "rrrgGGgrrrgGGgrrrr",
+          "type": "GREEN"
+        },
+        {
+          "index": 2,
+          "duration": 3.0,
+          "state": "rrryyyyrrryyyyrrrr",
+          "type": "YELLOW"
+        },
+        {
+          "index": 3,
+          "duration": 37.0,
+          "state": "gGgrrrrgGgrrrrrGrG",
+          "type": "GREEN"
+        },
+        {
+          "index": 4,
+          "duration": 5.0,
+          "state": "gGgrrrrgGgrrrrrrrr",
+          "type": "GREEN"
+        },
+        {
+          "index": 5,
+          "duration": 3.0,
+          "state": "yyyrrrryyyrrrrrrrr",
+          "type": "YELLOW"
+        }
+      ]
+    },
+    {
+      "id": "J2",
+      "sumo_node_id": "1004",
+      "sumo_tls_id": "1004",
+      "name": "Sant Tukaram Nagar Metro",
+      "lat": 18.625103,
+      "lon": 73.80721,
+      "signal_source": "assumed_corridor_model",
+      "real_signal_verified_on_map": false,
+      "incoming_edges": [
+        {
+          "edge_id": "-5002",
+          "length_m": 718.62,
+          "num_lanes": 2,
+          "from_node": "1007"
+        },
+        {
+          "edge_id": "-5009",
+          "length_m": 230.2,
+          "num_lanes": 1,
+          "from_node": "1006"
+        },
+        {
+          "edge_id": "5001",
+          "length_m": 718.61,
+          "num_lanes": 2,
+          "from_node": "1001"
+        },
+        {
+          "edge_id": "5008",
+          "length_m": 237.51,
+          "num_lanes": 1,
+          "from_node": "1005"
+        }
+      ],
+      "exit_edges": [
+        {
+          "edge_id": "-5001",
+          "length_m": 718.61,
+          "num_lanes": 2,
+          "to_node": "1001"
+        },
+        {
+          "edge_id": "-5008",
+          "length_m": 237.51,
+          "num_lanes": 1,
+          "to_node": "1005"
+        },
+        {
+          "edge_id": "5002",
+          "length_m": 718.62,
+          "num_lanes": 2,
+          "to_node": "1007"
+        },
+        {
+          "edge_id": "5009",
+          "length_m": 230.2,
+          "num_lanes": 1,
+          "to_node": "1006"
+        }
+      ],
+      "crosswalks": [
+        ":1004_c0",
+        ":1004_c1",
+        ":1004_c2",
+        ":1004_c3"
+      ],
+      "detectors": {
+        "e1": [
+          "e1_J2_-5002_l1",
+          "e1_J2_-5002_l2",
+          "e1_J2_-5009_l1",
+          "e1_J2_5001_l1",
+          "e1_J2_5001_l2",
+          "e1_J2_5008_l1"
+        ],
+        "e2_in": [
+          "e2_in_J2_-5002_l1",
+          "e2_in_J2_-5002_l2",
+          "e2_in_J2_-5009_l1",
+          "e2_in_J2_5001_l1",
+          "e2_in_J2_5001_l2",
+          "e2_in_J2_5008_l1"
+        ],
+        "e2_out": [
+          "e2_out_J2_-5001_l1",
+          "e2_out_J2_-5001_l2",
+          "e2_out_J2_-5008_l1",
+          "e2_out_J2_5002_l1",
+          "e2_out_J2_5002_l2",
+          "e2_out_J2_5009_l1"
+        ]
+      },
+      "tls_phases": [
+        {
+          "index": 0,
+          "duration": 37.0,
+          "state": "rrrgGGgrrrgGGgGrGr",
+          "type": "GREEN"
+        },
+        {
+          "index": 1,
+          "duration": 5.0,
+          "state": "rrrgGGgrrrgGGgrrrr",
+          "type": "GREEN"
+        },
+        {
+          "index": 2,
+          "duration": 3.0,
+          "state": "rrryyyyrrryyyyrrrr",
+          "type": "YELLOW"
+        },
+        {
+          "index": 3,
+          "duration": 37.0,
+          "state": "gGgrrrrgGgrrrrrGrG",
+          "type": "GREEN"
+        },
+        {
+          "index": 4,
+          "duration": 5.0,
+          "state": "gGgrrrrgGgrrrrrrrr",
+          "type": "GREEN"
+        },
+        {
+          "index": 5,
+          "duration": 3.0,
+          "state": "yyyrrrryyyrrrrrrrr",
+          "type": "YELLOW"
+        }
+      ]
+    },
+    {
+      "id": "J3",
+      "sumo_node_id": "1007",
+      "sumo_tls_id": "1007",
+      "name": "Vallabhnagar ST Stand",
+      "lat": 18.622284,
+      "lon": 73.813506,
+      "signal_source": "assumed_corridor_model",
+      "real_signal_verified_on_map": false,
+      "incoming_edges": [
+        {
+          "edge_id": "-5003",
+          "length_m": 718.63,
+          "num_lanes": 2,
+          "from_node": "1010"
+        },
+        {
+          "edge_id": "-5012",
+          "length_m": 230.2,
+          "num_lanes": 1,
+          "from_node": "1009"
+        },
+        {
+          "edge_id": "5002",
+          "length_m": 718.62,
+          "num_lanes": 2,
+          "from_node": "1004"
+        },
+        {
+          "edge_id": "5011",
+          "length_m": 237.52,
+          "num_lanes": 1,
+          "from_node": "1008"
+        }
+      ],
+      "exit_edges": [
+        {
+          "edge_id": "-5002",
+          "length_m": 718.62,
+          "num_lanes": 2,
+          "to_node": "1004"
+        },
+        {
+          "edge_id": "-5011",
+          "length_m": 237.52,
+          "num_lanes": 1,
+          "to_node": "1008"
+        },
+        {
+          "edge_id": "5003",
+          "length_m": 718.63,
+          "num_lanes": 2,
+          "to_node": "1010"
+        },
+        {
+          "edge_id": "5012",
+          "length_m": 230.2,
+          "num_lanes": 1,
+          "to_node": "1009"
+        }
+      ],
+      "crosswalks": [
+        ":1007_c0",
+        ":1007_c1",
+        ":1007_c2",
+        ":1007_c3"
+      ],
+      "detectors": {
+        "e1": [
+          "e1_J3_-5003_l1",
+          "e1_J3_-5003_l2",
+          "e1_J3_-5012_l1",
+          "e1_J3_5002_l1",
+          "e1_J3_5002_l2",
+          "e1_J3_5011_l1"
+        ],
+        "e2_in": [
+          "e2_in_J3_-5003_l1",
+          "e2_in_J3_-5003_l2",
+          "e2_in_J3_-5012_l1",
+          "e2_in_J3_5002_l1",
+          "e2_in_J3_5002_l2",
+          "e2_in_J3_5011_l1"
+        ],
+        "e2_out": [
+          "e2_out_J3_-5002_l1",
+          "e2_out_J3_-5002_l2",
+          "e2_out_J3_-5011_l1",
+          "e2_out_J3_5003_l1",
+          "e2_out_J3_5003_l2",
+          "e2_out_J3_5012_l1"
+        ]
+      },
+      "tls_phases": [
+        {
+          "index": 0,
+          "duration": 37.0,
+          "state": "rrrgGGgrrrgGGgGrGr",
+          "type": "GREEN"
+        },
+        {
+          "index": 1,
+          "duration": 5.0,
+          "state": "rrrgGGgrrrgGGgrrrr",
+          "type": "GREEN"
+        },
+        {
+          "index": 2,
+          "duration": 3.0,
+          "state": "rrryyyyrrryyyyrrrr",
+          "type": "YELLOW"
+        },
+        {
+          "index": 3,
+          "duration": 37.0,
+          "state": "gGgrrrrgGgrrrrrGrG",
+          "type": "GREEN"
+        },
+        {
+          "index": 4,
+          "duration": 5.0,
+          "state": "gGgrrrrgGgrrrrrrrr",
+          "type": "GREEN"
+        },
+        {
+          "index": 5,
+          "duration": 3.0,
+          "state": "yyyrrrryyyrrrrrrrr",
+          "type": "YELLOW"
+        }
+      ]
+    },
+    {
+      "id": "J4",
+      "sumo_node_id": "1010",
+      "sumo_tls_id": "1010",
+      "name": "Kasarwadi / Nashik Phata Approach",
+      "lat": 18.619466,
+      "lon": 73.819802,
+      "signal_source": "assumed_corridor_model",
+      "real_signal_verified_on_map": false,
+      "incoming_edges": [
+        {
+          "edge_id": "-5004",
+          "length_m": 318.56,
+          "num_lanes": 2,
+          "from_node": "1013"
+        },
+        {
+          "edge_id": "-5015",
+          "length_m": 230.21,
+          "num_lanes": 1,
+          "from_node": "1012"
+        },
+        {
+          "edge_id": "5003",
+          "length_m": 718.63,
+          "num_lanes": 2,
+          "from_node": "1007"
+        },
+        {
+          "edge_id": "5014",
+          "length_m": 237.5,
+          "num_lanes": 1,
+          "from_node": "1011"
+        }
+      ],
+      "exit_edges": [
+        {
+          "edge_id": "-5003",
+          "length_m": 718.63,
+          "num_lanes": 2,
+          "to_node": "1007"
+        },
+        {
+          "edge_id": "-5014",
+          "length_m": 237.5,
+          "num_lanes": 1,
+          "to_node": "1011"
+        },
+        {
+          "edge_id": "5004",
+          "length_m": 318.56,
+          "num_lanes": 2,
+          "to_node": "1013"
+        },
+        {
+          "edge_id": "5015",
+          "length_m": 230.21,
+          "num_lanes": 1,
+          "to_node": "1012"
+        }
+      ],
+      "crosswalks": [
+        ":1010_c0",
+        ":1010_c1",
+        ":1010_c2",
+        ":1010_c3"
+      ],
+      "detectors": {
+        "e1": [
+          "e1_J4_-5004_l1",
+          "e1_J4_-5004_l2",
+          "e1_J4_-5015_l1",
+          "e1_J4_5003_l1",
+          "e1_J4_5003_l2",
+          "e1_J4_5014_l1"
+        ],
+        "e2_in": [
+          "e2_in_J4_-5004_l1",
+          "e2_in_J4_-5004_l2",
+          "e2_in_J4_-5015_l1",
+          "e2_in_J4_5003_l1",
+          "e2_in_J4_5003_l2",
+          "e2_in_J4_5014_l1"
+        ],
+        "e2_out": [
+          "e2_out_J4_-5003_l1",
+          "e2_out_J4_-5003_l2",
+          "e2_out_J4_-5014_l1",
+          "e2_out_J4_5004_l1",
+          "e2_out_J4_5004_l2",
+          "e2_out_J4_5015_l1"
+        ]
+      },
+      "tls_phases": [
+        {
+          "index": 0,
+          "duration": 37.0,
+          "state": "rrrgGGgrrrgGGgGrGr",
+          "type": "GREEN"
+        },
+        {
+          "index": 1,
+          "duration": 5.0,
+          "state": "rrrgGGgrrrgGGgrrrr",
+          "type": "GREEN"
+        },
+        {
+          "index": 2,
+          "duration": 3.0,
+          "state": "rrryyyyrrryyyyrrrr",
+          "type": "YELLOW"
+        },
+        {
+          "index": 3,
+          "duration": 37.0,
+          "state": "gGgrrrrgGgrrrrrGrG",
+          "type": "GREEN"
+        },
+        {
+          "index": 4,
+          "duration": 5.0,
+          "state": "gGgrrrrgGgrrrrrrrr",
+          "type": "GREEN"
+        },
+        {
+          "index": 5,
+          "duration": 3.0,
+          "state": "yyyrrrryyyrrrrrrrr",
+          "type": "YELLOW"
+        }
+      ]
+    }
+  ],
+  "corridor_links": [
+    {
+      "from": "J1",
+      "to": "J2",
+      "distance_m": 733.3,
+      "nominal_travel_time_sec": 82.4
+    },
+    {
+      "from": "J2",
+      "to": "J3",
+      "distance_m": 733.4,
+      "nominal_travel_time_sec": 82.4
+    },
+    {
+      "from": "J3",
+      "to": "J4",
+      "distance_m": 733.4,
+      "nominal_travel_time_sec": 82.4
+    }
+  ],
+  "boundary_entry_edges": [
+    "-5004",
+    "-5007",
+    "-5010",
+    "-5013",
+    "-5016",
+    "-5021",
+    "5000",
+    "5005",
+    "5008",
+    "5011",
+    "5014",
+    "5017"
+  ],
+  "boundary_exit_edges": [
+    "-5000",
+    "-5005",
+    "-5008",
+    "-5011",
+    "-5014",
+    "-5017",
+    "5004",
+    "5007",
+    "5010",
+    "5013",
+    "5016",
+    "5021"
+  ],
+  "all_drivable_edges": [
+    "-5000",
+    "-5001",
+    "-5002",
+    "-5003",
+    "-5004",
+    "-5005",
+    "-5006",
+    "-5007",
+    "-5008",
+    "-5009",
+    "-5010",
+    "-5011",
+    "-5012",
+    "-5013",
+    "-5014",
+    "-5015",
+    "-5016",
+    "-5017",
+    "-5018",
+    "-5019",
+    "-5020",
+    "-5021",
+    "5000",
+    "5001",
+    "5002",
+    "5003",
+    "5004",
+    "5005",
+    "5006",
+    "5007",
+    "5008",
+    "5009",
+    "5010",
+    "5011",
+    "5012",
+    "5013",
+    "5014",
+    "5015",
+    "5016",
+    "5017",
+    "5018",
+    "5019",
+    "5020",
+    "5021"
+  ]
+}
