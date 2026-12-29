@@ -1,0 +1,249 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import TopControlBar from './components/TopControlBar';
+import CorridorMap from './components/CorridorMap';
+import SignalPhaseStrip from './components/SignalPhaseStrip';
+import KpiComparisonPanel from './components/KpiComparisonPanel';
+import FaultControls from './components/FaultControls';
+import EvpBonusDrawer from './components/EvpBonusDrawer';
+import {
+  FALLBACK_BENCHMARK_SUMMARY,
+  FALLBACK_INITIAL_TICK,
+} from './data/fallbackFixtures';
+import {
+  connectTelemetryWs,
+  dispatchAmbulance,
+  getBenchmarks,
+  getSimStatus,
+  startSim,
+  stopSim,
+  updateFaults,
+  verifyAudit,
+} from './services/api';
+
+export default function App() {
+  const [wsConnected, setWsConnected] = useState(false);
+  const [simStatus, setSimStatus] = useState({ running: false, backend: 'standby' });
+  const [tick, setTick] = useState(FALLBACK_INITIAL_TICK);
+  const [history, setHistory] = useState([
+    {
+      time: FALLBACK_INITIAL_TICK.sim_time,
+      pravahWait: FALLBACK_INITIAL_TICK.kpis.avg_wait_sec,
+      baselineWait: FALLBACK_INITIAL_TICK.baseline_kpis.avg_wait_sec,
+    },
+  ]);
+
+  const [mode, setMode] = useState('pravah');
+  const [scenario, setScenario] = useState('peak');
+  const [speed, setSpeed] = useState(10);
+
+  const [benchmarks, setBenchmarks] = useState(FALLBACK_BENCHMARK_SUMMARY);
+  const [benchmarkSource, setBenchmarkSource] = useState('local_fallback');
+  const [lastDispatch, setLastDispatch] = useState(null);
+  const [auditResult, setAuditResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [bannerMsg, setBannerMsg] = useState(null);
+
+  const showNotice = useCallback((text, kind = 'info') => {
+    setBannerMsg({ text, kind });
+    setTimeout(() => setBannerMsg(null), 4000);
+  }, []);
+
+  const refreshStatus = useCallback(async () => {
+    try {
+      const s = await getSimStatus();
+      setSimStatus(s);
+    } catch {
+      // Backend offline — remain in local fixture mode
+    }
+  }, []);
+
+  // Load initial benchmarks & status
+  useEffect(() => {
+    refreshStatus();
+    getBenchmarks('all')
+      .then((res) => {
+        if (Array.isArray(res?.summary) && res.summary.length > 0) {
+          setBenchmarks(res.summary);
+          setBenchmarkSource(res.source || 'final_results.json');
+        }
+      })
+      .catch(() => {
+        setBenchmarkSource('local_fallback');
+      });
+  }, [refreshStatus]);
+
+  // Connect 1 Hz telemetry WebSocket
+  useEffect(() => {
+    const disconnect = connectTelemetryWs({
+      onConnectionChange: (ok) => {
+        setWsConnected(ok);
+        if (ok) refreshStatus();
+      },
+      onTick: (data) => {
+        setTick(data);
+        setHistory((prev) => {
+          const t = data.sim_time ?? 0;
+          if (prev.length > 0 && prev[prev.length - 1].time === t) return prev;
+          const next = [
+            ...prev,
+            {
+              time: t,
+              pravahWait: Number(data.kpis?.avg_wait_sec ?? 0),
+              baselineWait: Number(data.baseline_kpis?.avg_wait_sec ?? data.kpis?.avg_wait_sec ?? 0),
+            },
+          ];
+          return next.slice(-45);
+        });
+      },
+    });
+    return disconnect;
+  }, [refreshStatus]);
+
+  const handleStart = async () => {
+    setBusy(true);
+    try {
+      const res = await startSim({ mode, scenario, seed: 42, speed_multiplier: speed });
+      setSimStatus({ ...res, running: true });
+      setHistory([]);
+      showNotice(`Started ${res.mode} (${res.scenario}, ${res.speed_multiplier}x) via ${res.backend}`, 'ok');
+    } catch (err) {
+      showNotice(`Start failed: ${err.message}`, 'err');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleStop = async () => {
+    if (!simStatus?.run_id) return;
+    setBusy(true);
+    try {
+      await stopSim(simStatus.run_id);
+      setSimStatus((prev) => ({ ...prev, running: false }));
+      showNotice('Simulation stopped & summary saved to SQLite.', 'ok');
+    } catch (err) {
+      showNotice(`Stop failed: ${err.message}`, 'err');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUpdateFaults = async (payload) => {
+    setBusy(true);
+    try {
+      const res = await updateFaults(payload);
+      setTick((prev) => ({ ...prev, faults: res }));
+      showNotice('Fault configuration updated live.', 'ok');
+    } catch (err) {
+      // Also reflect locally in fixture mode for UI inspection
+      setTick((prev) => ({ ...prev, faults: payload }));
+      showNotice(`API offline (${err.message}) — previewed locally.`, 'warn');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDispatch = async (payload) => {
+    setBusy(true);
+    try {
+      const res = await dispatchAmbulance(payload);
+      setLastDispatch(res);
+      showNotice(
+        res.accepted
+          ? `Dispatched ${res.ambulance_id} (${res.severity}) — token verified!`
+          : `Dispatch rejected: ${res.verification_reason}`,
+        res.accepted ? 'ok' : 'err'
+      );
+      const audit = await verifyAudit().catch(() => null);
+      if (audit) setAuditResult(audit);
+    } catch (err) {
+      showNotice(`Dispatch failed: ${err.message}`, 'err');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleVerifyAudit = async () => {
+    setBusy(true);
+    try {
+      const res = await verifyAudit();
+      setAuditResult(res);
+      showNotice(res.valid ? `Audit chain VALID (${res.checked} entries)` : 'Audit chain BROKEN!', res.valid ? 'ok' : 'err');
+    } catch (err) {
+      showNotice(`Audit verify failed: ${err.message}`, 'err');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-room-950 text-slate-100">
+      <TopControlBar
+        wsConnected={wsConnected}
+        simStatus={simStatus}
+        tick={tick}
+        mode={mode}
+        setMode={setMode}
+        scenario={scenario}
+        setScenario={setScenario}
+        speed={speed}
+        setSpeed={setSpeed}
+        onStart={handleStart}
+        onStop={handleStop}
+        busy={busy}
+      />
+
+      {bannerMsg && (
+        <div
+          className={`text-xs font-medium px-4 py-1.5 text-center border-b ${
+            bannerMsg.kind === 'ok'
+              ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-200'
+              : bannerMsg.kind === 'warn'
+              ? 'bg-amber-500/15 border-amber-500/30 text-amber-200'
+              : 'bg-rose-500/15 border-rose-500/30 text-rose-200'
+          }`}
+        >
+          {bannerMsg.text}
+        </div>
+      )}
+
+      <main className="flex-1 max-w-[1600px] w-full mx-auto p-3.5 grid grid-cols-1 xl:grid-cols-12 gap-3.5">
+        {/* Left Main Area (Map + 4 Junctions + A/B KPIs) */}
+        <section className="xl:col-span-8 flex flex-col gap-3.5">
+          <CorridorMap tick={tick} />
+          <SignalPhaseStrip junctions={tick?.junctions || []} />
+          <KpiComparisonPanel
+            tick={tick}
+            history={history}
+            benchmarks={benchmarks}
+            benchmarkSource={benchmarkSource}
+          />
+        </section>
+
+        {/* Right Controls Area (Fault Injector + Secondary Lite EVP & Audit) */}
+        <aside className="xl:col-span-4 flex flex-col gap-3.5">
+          <FaultControls
+            faults={tick?.faults}
+            onUpdateFaults={handleUpdateFaults}
+            busy={busy}
+          />
+          <EvpBonusDrawer
+            tick={tick}
+            lastDispatch={lastDispatch}
+            auditResult={auditResult}
+            onDispatch={handleDispatch}
+            onVerifyAudit={handleVerifyAudit}
+            busy={busy}
+          />
+          <div className="rounded-xl border border-room-border bg-room-900/70 p-3 text-[10.5px] text-slate-400 space-y-1">
+            <div className="font-semibold text-slate-200">Engineering Guardrails Active</div>
+            <div>&bull; PCU weights: IRC:106-1990 (&ge;10% urban share)</div>
+            <div>&bull; Safety bounds: g_min 10s &bull; g_max 60s &bull; Y/AR 3/2s</div>
+            <div>&bull; Ped trigger: 70s &bull; Hard cap: 90s</div>
+            <div>&bull; Exit block: stopped-queue jam &ge; 65% (&ge; 35 m)</div>
+            <div>&bull; Controller reads virtual E1/E2 detectors only</div>
+          </div>
+        </aside>
+      </main>
+    </div>
+  );
+}
