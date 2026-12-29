@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Box, Map } from 'lucide-react';
 import TopControlBar from './components/TopControlBar';
 import CorridorMap from './components/CorridorMap';
+import Junction3DView from './components/Junction3DView';
 import SignalPhaseStrip from './components/SignalPhaseStrip';
 import KpiComparisonPanel from './components/KpiComparisonPanel';
 import FaultControls from './components/FaultControls';
@@ -35,6 +37,8 @@ export default function App() {
   const [mode, setMode] = useState('pravah');
   const [scenario, setScenario] = useState('peak');
   const [speed, setSpeed] = useState(10);
+  const [activeView, setActiveView] = useState('3d');
+  const [selectedJunctionId, setSelectedJunctionId] = useState('J2');
 
   const [benchmarks, setBenchmarks] = useState(FALLBACK_BENCHMARK_SUMMARY);
   const [benchmarkSource, setBenchmarkSource] = useState('local_fallback');
@@ -207,10 +211,58 @@ export default function App() {
       )}
 
       <main className="flex-1 max-w-[1600px] w-full mx-auto p-3.5 grid grid-cols-1 xl:grid-cols-12 gap-3.5">
-        {/* Left Main Area (Map + 4 Junctions + A/B KPIs) */}
+        {/* Left Main Area (3D/2D Switcher + Map/Twin + 4 Junctions + A/B KPIs) */}
         <section className="xl:col-span-8 flex flex-col gap-3.5">
-          <CorridorMap tick={tick} />
-          <SignalPhaseStrip junctions={tick?.junctions || []} />
+          <div className="flex items-center justify-between gap-2">
+            <div className="inline-flex rounded-lg bg-room-900 border border-room-border p-1 text-xs shadow">
+              <button
+                type="button"
+                onClick={() => setActiveView('3d')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md font-semibold transition ${
+                  activeView === '3d'
+                    ? 'bg-emerald-600 text-white shadow'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Box className="w-3.5 h-3.5" />
+                3D Live Junction (Three.js)
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveView('2d')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md font-semibold transition ${
+                  activeView === '2d'
+                    ? 'bg-emerald-600 text-white shadow'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Map className="w-3.5 h-3.5" />
+                2D Corridor Map (Leaflet)
+              </button>
+            </div>
+            <span className="hidden sm:inline text-[10.5px] text-slate-400">
+              Click any junction card below to focus in 3D
+            </span>
+          </div>
+
+          {activeView === '3d' ? (
+            <Junction3DView
+              tick={tick}
+              selectedJunctionId={selectedJunctionId}
+              onSelectJunction={setSelectedJunctionId}
+            />
+          ) : (
+            <CorridorMap tick={tick} />
+          )}
+
+          <SignalPhaseStrip
+            junctions={tick?.junctions || []}
+            selectedJunctionId={selectedJunctionId}
+            onSelectJunction={(jid) => {
+              setSelectedJunctionId(jid);
+              setActiveView('3d');
+            }}
+          />
           <KpiComparisonPanel
             tick={tick}
             history={history}

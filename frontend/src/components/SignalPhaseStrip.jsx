@@ -20,7 +20,11 @@ const EVP_STYLE = {
   RECOVERY: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
 };
 
-export default function SignalPhaseStrip({ junctions = [] }) {
+export default function SignalPhaseStrip({
+  junctions = [],
+  selectedJunctionId = null,
+  onSelectJunction = () => {},
+}) {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
       {junctions.map((j) => {
@@ -31,12 +35,19 @@ export default function SignalPhaseStrip({ junctions = [] }) {
           pedWait >= 70 ? 'bg-rose-500' : pedWait >= 50 ? 'bg-amber-400' : 'bg-emerald-500';
         const exitOccPct = Math.round(Number(j.exit_occ || 0) * 100);
         const blocked = j.decision_reason === 'SPILLBACK_BLOCK' || exitOccPct >= 85;
+        const isSelected = selectedJunctionId === j.id;
 
         return (
-          <div
+          <button
+            type="button"
             key={j.id}
-            className={`rounded-lg border p-2.5 bg-room-900 transition ${
-              blocked ? 'border-rose-500/70 shadow-[0_0_12px_rgba(244,63,94,0.2)]' : 'border-room-border'
+            onClick={() => onSelectJunction(j.id)}
+            className={`text-left rounded-lg border p-2.5 bg-room-900 transition cursor-pointer ${
+              blocked
+                ? 'border-rose-500/70 shadow-[0_0_12px_rgba(244,63,94,0.2)]'
+                : isSelected
+                ? 'border-emerald-500/80 ring-1 ring-emerald-500/40 bg-room-850'
+                : 'border-room-border hover:border-slate-600'
             }`}
           >
             {/* Header */}
@@ -111,7 +122,7 @@ export default function SignalPhaseStrip({ junctions = [] }) {
                 </span>
               )}
             </div>
-          </div>
+          </button>
         );
       })}
     </div>
