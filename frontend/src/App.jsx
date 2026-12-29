@@ -248,6 +248,7 @@ export default function App() {
           {activeView === '3d' ? (
             <Junction3DView
               tick={tick}
+              simRunning={Boolean(simStatus?.running)}
               selectedJunctionId={selectedJunctionId}
               onSelectJunction={setSelectedJunctionId}
             />
