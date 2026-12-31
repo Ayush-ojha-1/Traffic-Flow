@@ -8,7 +8,7 @@ import { JUNCTION_META } from '../data/fallbackFixtures';
 const CORRIDOR_X = { J1: -120, J2: -40, J3: 40, J4: 120 };
 const JUNC_IDS = ['J1', 'J2', 'J3', 'J4'];
 const CORRIDOR_HALF_LEN = 185; // x in [-185, +185]
-const CROSS_HALF_LEN = 48;     // z in [-48, +48]
+const CROSS_HALF_LEN = 64;     // z in [-64, +64]
 const J1_LAT = 18.627921;
 const J1_LON = 73.800915;
 const J4_LAT = 18.619467;
@@ -546,7 +546,7 @@ export default function Junction3DView({
 
     // Yellow median center divider
     for (let x = -CORRIDOR_HALF_LEN + 6; x < CORRIDOR_HALF_LEN - 6; x += 4) {
-      if (JUNC_IDS.some((id) => Math.abs(x - CORRIDOR_X[id]) < 7.5)) continue;
+      if (JUNC_IDS.some((id) => Math.abs(x - CORRIDOR_X[id]) < 8.8)) continue;
       const dash = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.02, 0.25), yellowMat);
       dash.position.set(x, 0.1, 0);
       scene.add(dash);
@@ -554,7 +554,7 @@ export default function Junction3DView({
 
     // Dashed EW lane dividers
     for (let x = -CORRIDOR_HALF_LEN + 6; x < CORRIDOR_HALF_LEN - 6; x += 6) {
-      if (JUNC_IDS.some((id) => Math.abs(x - CORRIDOR_X[id]) < 7.5)) continue;
+      if (JUNC_IDS.some((id) => Math.abs(x - CORRIDOR_X[id]) < 8.8)) continue;
       for (const z of [-3.85, 3.85]) {
         const dash = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.02, 0.14), whiteMat);
         dash.position.set(x, 0.1, z);
@@ -571,16 +571,25 @@ export default function Junction3DView({
       const jx = CORRIDOR_X[jid];
       const metaJ = JUNCTION_META.find((m) => m.id === jid);
 
-      // NS cross-street
-      const nsRoad = new THREE.Mesh(new THREE.BoxGeometry(9, 0.09, CROSS_HALF_LEN * 2), asphaltMat);
+      // NS cross-street (wider & slightly longer so side roads feel proportional)
+      const nsRoad = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.09, CROSS_HALF_LEN * 2), asphaltMat);
       nsRoad.position.set(jx, 0.045, 0);
       scene.add(nsRoad);
+
+      // Dashed yellow center divider along NS cross-street
+      for (let z = 12; z < CROSS_HALF_LEN - 4; z += 4.5) {
+        for (const sz of [-1, 1]) {
+          const nsDash = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.02, 2.4), yellowMat);
+          nsDash.position.set(jx, 0.1, sz * z);
+          scene.add(nsDash);
+        }
+      }
 
       // Raised sidewalk waiting pads at the 4 corners (where pedestrians safely wait!)
       for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
           const pad = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.18, 4.2), sidewalkMat);
-          pad.position.set(jx + sx * 6.8, 0.09, sz * 10.4);
+          pad.position.set(jx + sx * 8.0, 0.09, sz * 10.4);
           scene.add(pad);
         }
       }
@@ -591,12 +600,12 @@ export default function Junction3DView({
           const s = vertical
             ? new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.02, 0.65), whiteMat)
             : new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.02, 2.2), whiteMat);
-          s.position.set(vertical ? cx : cx + i * 1.12, 0.11, vertical ? cz + i * 2.0 : cz);
+          s.position.set(vertical ? cx : cx + i * 1.42, 0.11, vertical ? cz + i * 2.0 : cz);
           scene.add(s);
         }
       };
-      addCw(jx - 6.3, 0, true);
-      addCw(jx + 6.3, 0, true);
+      addCw(jx - 7.5, 0, true);
+      addCw(jx + 7.5, 0, true);
       addCw(jx, -9.4, false);
       addCw(jx, 9.4, false);
 
@@ -611,18 +620,18 @@ export default function Junction3DView({
         return st;
       };
       const strips = {
-        eb: mkStrip(0.55, 6.8, jx - 8.1, 4.1),
-        wb: mkStrip(0.55, 6.8, jx + 8.1, -4.1),
-        sb: mkStrip(4.0, 0.55, jx - 2.25, -11.2),
-        nb: mkStrip(4.0, 0.55, jx + 2.25, 11.2),
+        eb: mkStrip(0.55, 6.8, jx - 9.3, 4.1),
+        wb: mkStrip(0.55, 6.8, jx + 9.3, -4.1),
+        sb: mkStrip(5.0, 0.55, jx - 2.85, -11.2),
+        nb: mkStrip(5.0, 0.55, jx + 2.85, 11.2),
       };
 
       // 4 Signal gantries
       const gantries = {
-        ewW: createSignalGantry(jx - 8.4, 9.5, 0, poleMat, boxMat),
-        ewE: createSignalGantry(jx + 8.4, -9.5, Math.PI, poleMat, boxMat),
-        nsN: createSignalGantry(jx - 6.2, -10.5, -Math.PI / 2, poleMat, boxMat),
-        nsS: createSignalGantry(jx + 6.2, 10.5, Math.PI / 2, poleMat, boxMat),
+        ewW: createSignalGantry(jx - 9.6, 9.5, 0, poleMat, boxMat),
+        ewE: createSignalGantry(jx + 9.6, -9.5, Math.PI, poleMat, boxMat),
+        nsN: createSignalGantry(jx - 7.4, -10.5, -Math.PI / 2, poleMat, boxMat),
+        nsS: createSignalGantry(jx + 7.4, 10.5, Math.PI / 2, poleMat, boxMat),
       };
       Object.values(gantries).forEach((gt) => scene.add(gt));
 
@@ -669,7 +678,7 @@ export default function Junction3DView({
       // 2 Smart pedestrians per junction starting SAFELY on the raised curb (±CURB_Z)
       for (let pi = 0; pi < 2; pi++) {
         const p = createPedestrian(pi === 0 ? 0x34d399 : 0x60a5fa);
-        const px = jx + (pi === 0 ? -6.3 : 6.3);
+        const px = jx + (pi === 0 ? -7.5 : 7.5);
         const startZ = pi === 0 ? -CURB_Z : CURB_Z;
         p.position.set(px, 0, startZ);
         scene.add(p);
@@ -782,8 +791,8 @@ export default function Junction3DView({
     // Responsive NS cross-streets at all 4 junctions
     JUNC_IDS.forEach((jid, idx) => {
       const jx = CORRIDOR_X[jid];
-      spawnTrack('SB', jx - 2.25, ['car', 'auto_rickshaw'], 26 - idx * 4, 24, jid);
-      spawnTrack('NB', jx + 2.25, ['two_wheeler', 'car'], 28 - idx * 3, 24, jid);
+      spawnTrack('SB', jx - 2.85, ['car', 'auto_rickshaw'], 26 - idx * 4, 24, jid);
+      spawnTrack('NB', jx + 2.85, ['two_wheeler', 'car'], 28 - idx * 3, 24, jid);
     });
 
     const ewBoxOccupied = (jx) =>
@@ -793,7 +802,7 @@ export default function Junction3DView({
           tr.vehicles.some((v) => {
             if (v.waitingRespawn) return false;
             const worldX = tr.sign * v.coord;
-            return worldX > jx - 7.8 && worldX < jx + 7.8;
+            return worldX > jx - 9.0 && worldX < jx + 9.0;
           })
       );
     const nsBoxOccupied = (jid) =>
@@ -818,7 +827,7 @@ export default function Junction3DView({
           tr.vehicles.forEach((v) => {
             if (v.waitingRespawn) return;
             const front = v.coord + 0.5 * v.length;
-            const stopCoord = tr.sign * jx - 8.5;
+            const stopCoord = tr.sign * jx - 9.7;
             const dist = stopCoord - front;
             if (dist >= -2 && dist <= 46) {
               pcuEW += PCU_WEIGHT[v.type] || 1.0;
@@ -1110,7 +1119,7 @@ export default function Junction3DView({
           if (isEW) {
             for (const jid of JUNC_IDS) {
               const jx = CORRIDOR_X[jid];
-              const stopCoord = tr.sign * jx - 8.5;
+              const stopCoord = tr.sign * jx - 9.7;
               const distToStop = stopCoord - front;
               const st = lightMap[jid];
               const pedOnCw = pedsCrossingAt(jid) > 0;
