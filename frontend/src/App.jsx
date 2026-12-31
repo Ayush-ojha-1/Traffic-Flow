@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Map } from 'lucide-react';
 import TopControlBar from './components/TopControlBar';
 import CorridorMap from './components/CorridorMap';
@@ -44,7 +44,11 @@ export default function App() {
   const [benchmarkSource, setBenchmarkSource] = useState('local_fallback');
   const [lastDispatch, setLastDispatch] = useState(null);
   const [dispatchSeq, setDispatchSeq] = useState(0);
+  const [live3d, setLive3d] = useState(null);
   const [auditResult, setAuditResult] = useState(null);
+  const lastHistoryTimeRef = useRef(-1);
+  const activeViewRef = useRef(activeView);
+  activeViewRef.current = activeView;
   const [busy, setBusy] = useState(false);
   const [bannerMsg, setBannerMsg] = useState(null);
 
@@ -52,6 +56,56 @@ export default function App() {
     setBannerMsg({ text, kind });
     setTimeout(() => setBannerMsg(null), 4000);
   }, []);
+
+  useEffect(() => {
+    lastHistoryTimeRef.current = -1;
+    setHistory([]);
+  }, [mode, scenario]);
+
+  const handleLiveTelemetry = useCallback((snap) => {
+    setLive3d(snap);
+    const t = snap.simTime ?? 0;
+    if (lastHistoryTimeRef.current < 0 || Math.abs(t - lastHistoryTimeRef.current) >= 1) {
+      lastHistoryTimeRef.current = t;
+      setHistory((prev) => {
+        const next = [
+          ...prev,
+          {
+            time: t,
+            pravahWait: Number(snap.kpis?.avg_wait_sec ?? 0),
+            baselineWait: Number(snap.baseline_kpis?.avg_wait_sec ?? snap.kpis?.avg_wait_sec ?? 0),
+          },
+        ];
+        return next.slice(-45);
+      });
+    }
+  }, []);
+
+  const effectiveTick = useMemo(() => {
+    if (!live3d) return tick;
+    const baseJuncById = Object.fromEntries((tick?.junctions || []).map((j) => [j.id, j]));
+    const mergedJunctions = (live3d.junctions || []).map((lj) => {
+      const bj = baseJuncById[lj.id] || {};
+      return {
+        ...bj,
+        ...lj,
+        sensor_health: bj.sensor_health || 'HEALTHY',
+        exit_occ: bj.exit_occ ?? 0.25,
+      };
+    });
+    return {
+      ...tick,
+      sim_time: live3d.simTime,
+      junctions: mergedJunctions.length > 0 ? mergedJunctions : tick?.junctions || [],
+      ambulance: {
+        ...(tick?.ambulance || {}),
+        ...live3d.ambulance,
+        id: tick?.ambulance?.id || 'AMB-108-01',
+      },
+      kpis: live3d.kpis || tick?.kpis,
+      baseline_kpis: live3d.baseline_kpis || tick?.baseline_kpis,
+    };
+  }, [tick, live3d]);
 
   const refreshStatus = useCallback(async () => {
     try {
@@ -86,19 +140,21 @@ export default function App() {
       },
       onTick: (data) => {
         setTick(data);
-        setHistory((prev) => {
-          const t = data.sim_time ?? 0;
-          if (prev.length > 0 && prev[prev.length - 1].time === t) return prev;
-          const next = [
-            ...prev,
-            {
-              time: t,
-              pravahWait: Number(data.kpis?.avg_wait_sec ?? 0),
-              baselineWait: Number(data.baseline_kpis?.avg_wait_sec ?? data.kpis?.avg_wait_sec ?? 0),
-            },
-          ];
-          return next.slice(-45);
-        });
+        if (activeViewRef.current !== '3d') {
+          setHistory((prev) => {
+            const t = data.sim_time ?? 0;
+            if (prev.length > 0 && prev[prev.length - 1].time === t) return prev;
+            const next = [
+              ...prev,
+              {
+                time: t,
+                pravahWait: Number(data.kpis?.avg_wait_sec ?? 0),
+                baselineWait: Number(data.baseline_kpis?.avg_wait_sec ?? data.kpis?.avg_wait_sec ?? 0),
+              },
+            ];
+            return next.slice(-45);
+          });
+        }
       },
     });
     return disconnect;
@@ -186,7 +242,7 @@ export default function App() {
       <TopControlBar
         wsConnected={wsConnected}
         simStatus={simStatus}
-        tick={tick}
+        tick={effectiveTick}
         mode={mode}
         setMode={setMode}
         scenario={scenario}
@@ -257,13 +313,14 @@ export default function App() {
               mode={mode}
               scenario={scenario}
               speed={speed}
+              onLiveTelemetry={handleLiveTelemetry}
             />
           ) : (
-            <CorridorMap tick={tick} />
+            <CorridorMap tick={effectiveTick} />
           )}
 
           <SignalPhaseStrip
-            junctions={tick?.junctions || []}
+            junctions={effectiveTick?.junctions || []}
             selectedJunctionId={selectedJunctionId}
             onSelectJunction={(jid) => {
               setSelectedJunctionId(jid);
@@ -271,27 +328,30 @@ export default function App() {
             }}
           />
           <KpiComparisonPanel
-            tick={tick}
+            tick={effectiveTick}
             history={history}
             benchmarks={benchmarks}
             benchmarkSource={benchmarkSource}
+            mode={mode}
+            scenario={scenario}
           />
         </section>
 
         {/* Right Controls Area (Fault Injector + Secondary Lite EVP & Audit) */}
         <aside className="xl:col-span-4 flex flex-col gap-3.5">
           <FaultControls
-            faults={tick?.faults}
+            faults={effectiveTick?.faults}
             onUpdateFaults={handleUpdateFaults}
             busy={busy}
           />
           <EvpBonusDrawer
-            tick={tick}
+            tick={effectiveTick}
             lastDispatch={lastDispatch}
             auditResult={auditResult}
             onDispatch={handleDispatch}
             onVerifyAudit={handleVerifyAudit}
             busy={busy}
+            mode={mode}
           />
           <div className="rounded-xl border border-room-border bg-room-900/70 p-3 text-[10.5px] text-slate-400 space-y-1">
             <div className="font-semibold text-slate-200">Engineering Guardrails Active</div>

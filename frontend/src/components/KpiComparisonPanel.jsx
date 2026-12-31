@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -64,9 +64,15 @@ export default function KpiComparisonPanel({
   history = [],
   benchmarks = [],
   benchmarkSource = 'final_results.json',
+  mode = 'pravah',
+  scenario = 'peak',
 }) {
   const [activeTab, setActiveTab] = useState('live');
-  const [benchScenario, setBenchScenario] = useState('peak');
+  const [benchScenario, setBenchScenario] = useState(scenario);
+
+  useEffect(() => {
+    setBenchScenario(scenario);
+  }, [scenario]);
 
   const kpis = tick?.kpis || {};
   const baseKpis = tick?.baseline_kpis || kpis;
@@ -165,7 +171,10 @@ export default function KpiComparisonPanel({
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
                 <TrendingDown className="w-3 h-3 text-emerald-400" />
-                Live Waiting Time Trend (Same sim_time)
+                Live Waiting Time Trend &mdash;{' '}
+                <span className={mode === 'fixed' ? 'text-blue-400' : 'text-emerald-400'}>
+                  {mode === 'fixed' ? 'Webster Fixed' : 'Pravah Adaptive'}
+                </span>
               </span>
               <span className="text-[10px] text-slate-500 font-mono">
                 {history.length} ticks
@@ -189,8 +198,8 @@ export default function KpiComparisonPanel({
                   <Line
                     type="monotone"
                     dataKey="pravahWait"
-                    name="Pravah Wait (s)"
-                    stroke="#10b981"
+                    name={mode === 'fixed' ? 'Active (Webster Fixed)' : 'Pravah Wait (s)'}
+                    stroke={mode === 'fixed' ? '#60a5fa' : '#10b981'}
                     strokeWidth={2}
                     dot={false}
                     isAnimationActive={false}
@@ -240,6 +249,7 @@ export default function KpiComparisonPanel({
                 <XAxis dataKey="metric" stroke="#64748b" tick={{ fontSize: 10 }} />
                 <YAxis stroke="#64748b" tick={{ fontSize: 10 }} />
                 <Tooltip
+                  cursor={{ fill: 'rgba(148, 163, 184, 0.1)' }}
                   contentStyle={{
                     backgroundColor: '#0f172a',
                     borderColor: '#334155',

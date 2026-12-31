@@ -15,6 +15,7 @@ export default function EvpBonusDrawer({
   onDispatch,
   onVerifyAudit,
   busy,
+  mode = 'pravah',
 }) {
   const [severity, setSeverity] = useState('CODE_1');
   const [ambulanceId, setAmbulanceId] = useState('AMB-108-01');
@@ -73,23 +74,47 @@ export default function EvpBonusDrawer({
         Dispatch Verified Ambulance
       </button>
 
-      {/* Active Token / Route States */}
-      {lastDispatch && (
+      {/* Active Token / Real-Time Ambulance Telemetry */}
+      {(lastDispatch || ambulance?.active || ambulance?.last_trip_sec != null) && (
         <div className="rounded-md bg-room-950 border border-room-border p-2 text-[10.5px] space-y-1">
-          <div className="flex items-center justify-between">
-            <span className="text-slate-400">Token Check</span>
-            <span className={lastDispatch.accepted ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
-              {lastDispatch.accepted ? 'VERIFIED' : 'REJECTED'} ({lastDispatch.token_label})
-            </span>
-          </div>
-          {ambulance?.eta_sec != null && (
-            <div className="flex items-center justify-between font-mono text-slate-200">
-              <span>Live ETA / T_flush</span>
-              <span>
-                {Number(ambulance.eta_sec).toFixed(0)}s / {Number(ambulance.t_flush_sec || 0).toFixed(0)}s
+          {lastDispatch && (
+            <div className="flex items-center justify-between">
+              <span className="text-slate-400">Token Check</span>
+              <span className={lastDispatch.accepted ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
+                {lastDispatch.accepted ? 'VERIFIED' : 'REJECTED'} ({lastDispatch.token_label})
               </span>
             </div>
           )}
+          {ambulance?.active && (
+            <>
+              <div className="flex items-center justify-between font-mono text-rose-200">
+                <span>Time Taken / Speed</span>
+                <span>
+                  {Number(ambulance.elapsed_sec || 0).toFixed(1)}s &bull; {Number(ambulance.speed_kmh || 0)} km/h
+                </span>
+              </div>
+              <div className="flex items-center justify-between font-mono text-slate-200">
+                <span>Live ETA / T_flush</span>
+                <span>
+                  {Number(ambulance.eta_sec || 0).toFixed(1)}s / {Number(ambulance.t_flush_sec || 0).toFixed(1)}s
+                </span>
+              </div>
+            </>
+          )}
+          {!ambulance?.active && ambulance?.last_trip_sec != null && (
+            <div className="flex items-center justify-between font-mono text-emerald-300">
+              <span>Last Completed Trip</span>
+              <span>
+                {Number(ambulance.last_trip_sec).toFixed(1)}s ({ambulance.last_trip_mode === 'fixed' ? 'Webster Fixed' : 'Pravah'})
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {mode === 'fixed' && (
+        <div className="rounded-md bg-blue-500/10 border border-blue-500/30 px-2.5 py-1.5 text-[10px] text-blue-200">
+          Webster Fixed mode: EVP green-wave preemption is <strong>OFF</strong> (ambulance waits at red lights).
         </div>
       )}
 

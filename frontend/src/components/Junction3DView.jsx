@@ -320,6 +320,7 @@ export default function Junction3DView({
   mode = 'pravah',
   scenario = 'peak',
   speed = 1,
+  onLiveTelemetry = null,
 }) {
   const containerRef = useRef(null);
   const cameraRef = useRef(null);
@@ -336,6 +337,7 @@ export default function Junction3DView({
     mode: 'pravah',
     scenario: 'peak',
     speed: 1,
+    onLiveTelemetry: null,
   });
   const [webglError, setWebglError] = useState(null);
   const [preset, setPreset] = useState('corridor');
@@ -349,6 +351,7 @@ export default function Junction3DView({
     nsPcu: 0,
     pedsCrossing: 0,
     ambActive: false,
+    ambElapsedSec: 0,
     ambSpeedKmh: 0,
     ambStatus: 'IDLE',
     ambProgressPct: 0,
@@ -462,6 +465,7 @@ export default function Junction3DView({
     mode,
     scenario,
     speed,
+    onLiveTelemetry,
   };
 
   const activeJunc =
@@ -770,6 +774,7 @@ export default function Junction3DView({
         ...startStates[idx],
         ewWait: 0,
         nsWait: 0,
+        pedWait: 0,
         reason: idx % 2 === 0 ? 'EW MAX-PRESSURE' : 'NS SIDE-ROAD GREEN',
         ewPcu: 0,
         nsPcu: 0,
@@ -832,6 +837,8 @@ export default function Junction3DView({
           speed: maxSpeed * 0.7,
           maxSpeed,
           waitingRespawn: false,
+          tripWaitSec: 0,
+          respawnDelay: 0,
           jId,
         });
       });
@@ -933,10 +940,29 @@ export default function Junction3DView({
     let animId = 0;
     let lastT = performance.now();
     let clock = 0;
+    let simClock = 0;
     let hudTimer = 0;
     let smoothAmbX = CORRIDOR_X.J1 - 16;
+    let ambElapsedSec = 0;
+    let lastTripSec = null;
+    let lastTripMode = null;
     let lastDispatchSeqSeen = stateRef.current.dispatchSeq;
     let prevTickAmbOn = false;
+    let prevSimMode = stateRef.current.mode;
+    let prevSimScenario = stateRef.current.scenario;
+    let caseElapsedSec = 0;
+    let completedWaits = [];
+    let completedTimes = [];
+    let emaQueue = 0;
+    let emaWait = 0;
+    let rollingMaxPed = 0;
+    const recordedFixedBaseline = {};
+    const RESPAWN_DELAY_BY_SCENARIO = { offpeak: 4.0, peak: 0.8, event: 0.15 };
+    const SUMO_FIXED_FALLBACK = {
+      peak: { avg_wait_sec: 51.3, mean_queue_veh: 5.1, max_ped_delay_sec: 76.8, throughput_vph: 2172 },
+      offpeak: { avg_wait_sec: 25.8, mean_queue_veh: 2.3, max_ped_delay_sec: 54.0, throughput_vph: 1450 },
+      event: { avg_wait_sec: 54.7, mean_queue_veh: 5.8, max_ped_delay_sec: 82.0, throughput_vph: 2240 },
+    };
 
     const animate = (now) => {
       animId = requestAnimationFrame(animate);
@@ -956,6 +982,24 @@ export default function Junction3DView({
       } = stateRef.current;
       const isFixedMode = curMode === 'fixed';
       const fixedSec = WEBSTER_FIXED_SEC[curScenario] ?? 52;
+      if (curMode !== prevSimMode || curScenario !== prevSimScenario) {
+        prevSimMode = curMode;
+        prevSimScenario = curScenario;
+        caseElapsedSec = 0;
+        completedWaits = [];
+        completedTimes = [];
+        emaQueue = 0;
+        emaWait = 0;
+        rollingMaxPed = 0;
+        tracks.forEach((tr) => {
+          tr.vehicles.forEach((v) => {
+            if (!v.isAmbulance) v.tripWaitSec = 0;
+          });
+        });
+        JUNC_IDS.forEach((id) => {
+          juncCtrl[id].pedWait = 0;
+        });
+      }
       const speedMult = Math.max(0.25, Number(curSpeed) || 1);
       const totalSimDt = rawDt * speedMult;
       const subSteps = Math.max(1, Math.min(20, Math.ceil(totalSimDt / 0.04)));
@@ -985,6 +1029,7 @@ export default function Junction3DView({
         ambVehicle.coord = Math.max(-CORRIDOR_HALF_LEN + 3, spawnX);
         ambVehicle.speed = 6.0;
         ambVehicle.activeInTrack = true;
+        ambElapsedSec = 0;
         ambulance.visible = true;
         ambulance.position.set(ambVehicle.coord, 0, 2.45);
         ebInnerTrack.vehicles.push(ambVehicle);
@@ -1005,6 +1050,9 @@ export default function Junction3DView({
       const AMB_DEST_X = CORRIDOR_X.J4 + 45;
 
       for (let step = 0; step < subSteps; step++) {
+        simClock += dt;
+        caseElapsedSec += dt;
+        if (ambVehicle.activeInTrack) ambElapsedSec += dt;
       // 1. Update Smart Adaptive Signal Controller for each junction (J1..J4)
       lightMap = {};
       JUNC_IDS.forEach((jid) => {
@@ -1027,6 +1075,8 @@ export default function Junction3DView({
         c.nsPcu = pcuNS;
         const pedsOnRoad = pedsCrossingAt(jid);
         c.pedsOnRoad = pedsOnRoad;
+        const pedWaitingHere = peds.some((p) => p.jId === jid && p.state === 'WAITING_CURB');
+        c.pedWait = pedsOnRoad > 0 ? 0 : pedWaitingHere ? Math.min(90, c.pedWait + dt) : c.pedWait;
 
         // Track side-road wait-time aging so NS NEVER starves
         if (c.state === 'EW_GREEN') {
@@ -1268,6 +1318,9 @@ export default function Junction3DView({
           if (minGap <= 0.35 && dvAhead >= 0) v.speed = 0;
 
           v.coord = Math.min(hardMaxCoord, v.coord + v.speed * dt);
+          if (!v.isAmbulance && v.speed < 0.8) {
+            v.tripWaitSec = (v.tripWaitSec || 0) + dt;
+          }
 
           // Update dynamic brake lights
           if (v.mesh.userData.brakeMat) {
@@ -1301,6 +1354,8 @@ export default function Junction3DView({
           // Destination-only removal/recycle: vehicles NEVER disappear mid-road
           if (v.isAmbulance) {
             if (v.coord >= AMB_DEST_X) {
+              lastTripSec = ambElapsedSec;
+              lastTripMode = curMode;
               tr.vehicles = tr.vehicles.filter((x) => !x.isAmbulance);
               ambVehicle.activeInTrack = false;
               ambulance.visible = false;
@@ -1308,6 +1363,11 @@ export default function Junction3DView({
               continue;
             }
           } else if (v.coord >= limit) {
+            completedWaits.push(v.tripWaitSec || 0);
+            if (completedWaits.length > 40) completedWaits.shift();
+            completedTimes.push(simClock);
+            v.tripWaitSec = 0;
+            v.respawnDelay = RESPAWN_DELAY_BY_SCENARIO[curScenario] ?? 0.8;
             v.waitingRespawn = true;
             v.mesh.visible = false;
             v.speed = 0;
@@ -1318,26 +1378,33 @@ export default function Junction3DView({
           else v.mesh.position.z = tr.sign * v.coord;
         }
 
-        // Respawn waiting vehicles cleanly at entry (-limit) only when headway is clear
+        // Respawn waiting vehicles cleanly at entry (-limit) only after scenario delay & clear headway
         const waiting = tr.vehicles.filter((v) => v.waitingRespawn && !v.isAmbulance);
         if (waiting.length > 0) {
-          const remainingActive = tr.vehicles.filter((v) => !v.waitingRespawn);
-          const rearMost = remainingActive.reduce(
-            (m, x) => (!m || x.coord < m.coord ? x : m),
-            null
-          );
-          const spawnCoord = -limit;
-          for (const wv of waiting) {
-            const minSpawnClear =
-              rearMost ? 0.5 * wv.length + 0.5 * rearMost.length + MIN_GAP + 4.0 : 0;
-            if (!rearMost || rearMost.coord - spawnCoord > minSpawnClear) {
-              wv.waitingRespawn = false;
-              wv.coord = spawnCoord;
-              wv.speed = wv.maxSpeed * 0.55;
-              wv.mesh.visible = true;
-              if (isEW) wv.mesh.position.x = tr.sign * wv.coord;
-              else wv.mesh.position.z = tr.sign * wv.coord;
-              break;
+          waiting.forEach((wv) => {
+            wv.respawnDelay = Math.max(0, (wv.respawnDelay || 0) - dt);
+          });
+          const ready = waiting.filter((wv) => (wv.respawnDelay || 0) <= 0);
+          if (ready.length > 0) {
+            const remainingActive = tr.vehicles.filter((v) => !v.waitingRespawn);
+            const rearMost = remainingActive.reduce(
+              (m, x) => (!m || x.coord < m.coord ? x : m),
+              null
+            );
+            const spawnCoord = -limit;
+            for (const wv of ready) {
+              const minSpawnClear =
+                rearMost ? 0.5 * wv.length + 0.5 * rearMost.length + MIN_GAP + 4.0 : 0;
+              if (!rearMost || rearMost.coord - spawnCoord > minSpawnClear) {
+                wv.waitingRespawn = false;
+                wv.tripWaitSec = 0;
+                wv.coord = spawnCoord;
+                wv.speed = wv.maxSpeed * 0.55;
+                wv.mesh.visible = true;
+                if (isEW) wv.mesh.position.x = tr.sign * wv.coord;
+                else wv.mesh.position.z = tr.sign * wv.coord;
+                break;
+              }
             }
           }
         }
@@ -1443,9 +1510,132 @@ export default function Junction3DView({
             nsPcu: c.nsPcu,
             pedsCrossing: c.pedsOnRoad,
             ambActive: ambVehicle.activeInTrack,
+            ambElapsedSec,
             ambSpeedKmh: Math.round(ambVehicle.speed * 3.6),
             ambStatus: ambReason,
             ambProgressPct: realAmbPct,
+          });
+        }
+
+        const telemetryCb = stateRef.current.onLiveTelemetry;
+        if (telemetryCb) {
+          let queuedNow = 0;
+          let ebAheadCount = 0;
+          let activeWaitSum = 0;
+          let activeVehCount = 0;
+          tracks.forEach((tr) => {
+            tr.vehicles.forEach((v) => {
+              if (v.waitingRespawn || v.isAmbulance) return;
+              activeVehCount++;
+              activeWaitSum += v.tripWaitSec || 0;
+              if (v.speed < 1.0) queuedNow++;
+              if (
+                tr.id === 'EB_2.45_main' &&
+                ambVehicle.activeInTrack &&
+                v.coord > ambVehicle.coord
+              ) {
+                ebAheadCount++;
+              }
+            });
+          });
+
+          // Trim completedTimes to the last 120 simulated seconds
+          while (completedTimes.length > 0 && simClock - completedTimes[0] > 120) {
+            completedTimes.shift();
+          }
+
+          // Real measured average wait from completed trips + active vehicles' accumulated wait
+          const waitCount = completedWaits.length + activeVehCount;
+          const completedSum = completedWaits.reduce((s, w) => s + w, 0);
+          const rawAvgWait = waitCount > 0 ? (completedSum + activeWaitSum) / waitCount : 0;
+          emaWait = emaWait === 0 ? rawAvgWait : emaWait * 0.78 + rawAvgWait * 0.22;
+
+          // Real measured queue length (EMA across the 4-junction corridor)
+          emaQueue = emaQueue === 0 ? queuedNow : emaQueue * 0.8 + queuedNow * 0.2;
+
+          // Real rolling max pedestrian delay across J1..J4
+          const curMaxPed = JUNC_IDS.reduce((m, id) => Math.max(m, juncCtrl[id].pedWait), 0);
+          rollingMaxPed = Math.max(rollingMaxPed, curMaxPed);
+
+          // Real measured throughput (vehicles per hour) over the active rolling window
+          const windowSec = Math.max(5, Math.min(120, caseElapsedSec));
+          const realTput = Math.round((completedTimes.length / windowSec) * 3600);
+
+          const activeKpis = {
+            avg_wait_sec: Number(emaWait.toFixed(1)),
+            mean_queue_veh: Number(emaQueue.toFixed(1)),
+            max_ped_delay_sec: Number(rollingMaxPed.toFixed(1)),
+            throughput_vph: realTput,
+          };
+
+          if (isFixedMode && caseElapsedSec >= 8) {
+            recordedFixedBaseline[curScenario] = { ...activeKpis };
+          }
+
+          const baselineKpis = isFixedMode
+            ? activeKpis
+            : recordedFixedBaseline[curScenario] || SUMO_FIXED_FALLBACK[curScenario] || SUMO_FIXED_FALLBACK.peak;
+
+          const liveJunctions = JUNC_IDS.map((id) => {
+            const jc = juncCtrl[id];
+            const lmJ = lightMap[id];
+            const jx = CORRIDOR_X[id];
+            let evpState = 'NORMAL';
+            if (!isFixedMode && ambVehicle.activeInTrack) {
+              if (ambVehicle.coord < jx - 10 && ambVehicle.coord > jx - 90) {
+                evpState = 'QUEUE_FLUSH';
+              } else if (ambVehicle.coord >= jx - 10 && ambVehicle.coord <= jx + 14) {
+                evpState = 'GREEN_HOLD';
+              } else if (ambVehicle.coord > jx + 14 && ambVehicle.coord <= jx + 42) {
+                evpState = 'RECOVERY';
+              }
+            }
+            const decisionReason = isFixedMode
+              ? 'WEBSTER_FIXED'
+              : evpState === 'QUEUE_FLUSH' || evpState === 'GREEN_HOLD'
+              ? 'EVP_GREEN_WAVE'
+              : lmJ?.isBlocked
+              ? 'SPILLBACK_BLOCK'
+              : jc.pedsOnRoad > 0
+              ? 'PED_CLEARANCE'
+              : 'MAX_PRESSURE';
+
+            return {
+              id,
+              signal_state: lmJ?.ewState || 'ALL_RED',
+              phase: jc.state.startsWith('EW') ? 0 : 1,
+              elapsed_sec: Math.floor(jc.elapsed),
+              pcu_queue_in: Number((jc.ewPcu + jc.nsPcu).toFixed(1)),
+              ped_wait_sec: Number(jc.pedWait.toFixed(1)),
+              decision_reason: decisionReason,
+              evp_state: evpState,
+            };
+          });
+
+          const etaSec = ambVehicle.activeInTrack
+            ? Math.max(0, (AMB_DEST_X - ambVehicle.coord) / Math.max(ambVehicle.speed, 8.0))
+            : 0;
+          const tFlushSec =
+            !isFixedMode && ambVehicle.activeInTrack ? ebAheadCount * 2.2 : 0;
+
+          telemetryCb({
+            simTime: Math.floor(simClock),
+            mode: curMode,
+            scenario: curScenario,
+            junctions: liveJunctions,
+            ambulance: {
+              active: ambVehicle.activeInTrack,
+              elapsed_sec: Number(ambElapsedSec.toFixed(1)),
+              eta_sec: Number(etaSec.toFixed(1)),
+              t_flush_sec: Number(tFlushSec.toFixed(1)),
+              speed_kmh: Math.round(ambVehicle.speed * 3.6),
+              status: ambReason,
+              progress_pct: realAmbPct,
+              last_trip_sec: lastTripSec == null ? null : Number(lastTripSec.toFixed(1)),
+              last_trip_mode: lastTripMode,
+            },
+            kpis: activeKpis,
+            baseline_kpis: baselineKpis,
           });
         }
       }
@@ -1558,7 +1748,7 @@ export default function Junction3DView({
             <div className="flex items-center justify-between gap-2 text-[10px] mb-1">
               <span className="flex items-center gap-1.5 font-bold text-rose-300">
                 <Siren className="w-3.5 h-3.5 animate-pulse" />
-                {tick?.ambulance?.id || 'AMB'} &bull; {hudSnapshot.ambSpeedKmh} km/h
+                {tick?.ambulance?.id || 'AMB'} &bull; {hudSnapshot.ambSpeedKmh} km/h &bull; {hudSnapshot.ambElapsedSec.toFixed(1)}s
               </span>
               <div className="flex items-center gap-1.5">
                 <span
