@@ -36,7 +36,7 @@ export default function App() {
 
   const [mode, setMode] = useState('pravah');
   const [scenario, setScenario] = useState('peak');
-  const [speed, setSpeed] = useState(10);
+  const [speed, setSpeed] = useState(1);
   const [activeView, setActiveView] = useState('3d');
   const [selectedJunctionId, setSelectedJunctionId] = useState('J2');
 
@@ -254,6 +254,9 @@ export default function App() {
               selectedJunctionId={selectedJunctionId}
               onSelectJunction={setSelectedJunctionId}
               dispatchSeq={dispatchSeq}
+              mode={mode}
+              scenario={scenario}
+              speed={speed}
             />
           ) : (
             <CorridorMap tick={tick} />

@@ -28,6 +28,9 @@ const VIS_MAX_GREEN = 12.0;
 const VIS_YELLOW = 2.0;
 const VIS_ALL_RED = 1.2;
 
+// Rounded Webster Fixed benchmark numbers shown above every signal gantry in Fixed mode
+const WEBSTER_FIXED_SEC = { peak: 52, offpeak: 26, event: 55 };
+
 // Pedestrian safe curb coordinates (strictly outside the 16m EW road ±8m)
 const CURB_Z = 9.8;
 const ON_ROAD_Z = 8.9;
@@ -195,6 +198,58 @@ function createAmbulanceMesh() {
   return g;
 }
 
+function drawTimerBadgeCanvas(canvas, label, state = 'GREEN') {
+  const palette =
+    state === 'GREEN'
+      ? { border: '#10b981', text: '#34d399' }
+      : state === 'YELLOW'
+      ? { border: '#fbbf24', text: '#fde047' }
+      : { border: '#f43f5e', text: '#fda4af' };
+
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = 'rgba(9, 14, 26, 0.94)';
+  ctx.strokeStyle = palette.border;
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.roundRect(6, 6, canvas.width - 12, canvas.height - 12, 16);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = palette.text;
+  ctx.font = 'bold 42px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, canvas.width / 2, canvas.height / 2 + 1);
+}
+
+function createTimerBadgeSprite(initialLabel = '52s', initialState = 'GREEN') {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 76;
+  drawTimerBadgeCanvas(canvas, initialLabel, initialState);
+  const tex = new THREE.CanvasTexture(canvas);
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(2.8, 1.65, 1);
+  sprite.visible = false;
+  sprite.userData = {
+    canvas,
+    texture: tex,
+    cacheKey: `${initialLabel}|${initialState}`,
+  };
+  return sprite;
+}
+
+function updateTimerBadge(sprite, label, state) {
+  if (!sprite) return;
+  const cacheKey = `${label}|${state}`;
+  if (sprite.userData.cacheKey === cacheKey) return;
+  sprite.userData.cacheKey = cacheKey;
+  drawTimerBadgeCanvas(sprite.userData.canvas, label, state);
+  sprite.userData.texture.needsUpdate = true;
+}
+
 function createSignalGantry(x, z, rotY, poleMat, boxMat) {
   const g = new THREE.Group();
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 6.8, 8), poleMat);
@@ -222,10 +277,13 @@ function createSignalGantry(x, z, rotY, poleMat, boxMat) {
   );
   topBar.position.set(0, 6.8, -2.0);
 
-  g.add(pole, arm, box, red, yellow, green, topBar);
+  const timerSprite = createTimerBadgeSprite('52s', 'GREEN');
+  timerSprite.position.set(0, 8.15, -2.2);
+
+  g.add(pole, arm, box, red, yellow, green, topBar, timerSprite);
   g.position.set(x, 0, z);
   g.rotation.y = rotY;
-  g.userData = { red, yellow, green, topBar };
+  g.userData = { red, yellow, green, topBar, timerSprite };
   return g;
 }
 
@@ -259,6 +317,9 @@ export default function Junction3DView({
   selectedJunctionId,
   onSelectJunction,
   dispatchSeq = 0,
+  mode = 'pravah',
+  scenario = 'peak',
+  speed = 1,
 }) {
   const containerRef = useRef(null);
   const cameraRef = useRef(null);
@@ -272,6 +333,9 @@ export default function Junction3DView({
     preset: 'corridor',
     dispatchSeq: 0,
     sirenMuted: false,
+    mode: 'pravah',
+    scenario: 'peak',
+    speed: 1,
   });
   const [webglError, setWebglError] = useState(null);
   const [preset, setPreset] = useState('corridor');
@@ -395,6 +459,9 @@ export default function Junction3DView({
     preset,
     dispatchSeq,
     sirenMuted,
+    mode,
+    scenario,
+    speed,
   };
 
   const activeJunc =
@@ -873,17 +940,26 @@ export default function Junction3DView({
 
     const animate = (now) => {
       animId = requestAnimationFrame(animate);
-      const dt = Math.min(0.04, (now - lastT) / 1000);
+      const rawDt = Math.min(0.05, (now - lastT) / 1000);
       lastT = now;
-      clock += dt;
-      hudTimer += dt;
+      clock += rawDt;
+      hudTimer += rawDt;
 
       const {
         tick: curTick,
         followAmb: follow,
         selectedJunctionId: selId,
         dispatchSeq: curDispatchSeq,
+        mode: curMode,
+        scenario: curScenario,
+        speed: curSpeed,
       } = stateRef.current;
+      const isFixedMode = curMode === 'fixed';
+      const fixedSec = WEBSTER_FIXED_SEC[curScenario] ?? 52;
+      const speedMult = Math.max(0.25, Number(curSpeed) || 1);
+      const totalSimDt = rawDt * speedMult;
+      const subSteps = Math.max(1, Math.min(20, Math.ceil(totalSimDt / 0.04)));
+      const dt = totalSimDt / subSteps;
       const jList = curTick?.junctions || [];
       const blockedJunc = curTick?.faults?.blocked_exit_junc || null;
       const amb = curTick?.ambulance;
@@ -918,8 +994,19 @@ export default function Junction3DView({
         smoothAmbX = ambVehicle.coord;
       }
 
+      // Sub-step simulation physics & signal timers so 1x / 5x / 10x / 20x stay smooth & clip-free
+      let lightMap = {};
+      let ambReason = 'IDLE';
+      const MIN_GAP = 2.1;
+      const IDM_T = 1.15;     // Desired time headway (s)
+      const IDM_A = 4.6;      // Comfortable acceleration (m/s^2)
+      const IDM_B = 6.2;      // Comfortable deceleration (m/s^2)
+      const IDM_SQRT_AB = 2.0 * Math.sqrt(IDM_A * IDM_B);
+      const AMB_DEST_X = CORRIDOR_X.J4 + 45;
+
+      for (let step = 0; step < subSteps; step++) {
       // 1. Update Smart Adaptive Signal Controller for each junction (J1..J4)
-      const lightMap = {};
+      lightMap = {};
       JUNC_IDS.forEach((jid) => {
         const jData = jList.find((j) => j.id === jid) || { id: jid, exit_occ: 0.3, evp_state: 'NORMAL' };
         const isBlocked =
@@ -928,7 +1015,10 @@ export default function Junction3DView({
           Number(jData.exit_occ || 0) >= 0.85;
         const jx = CORRIDOR_X[jid];
         const evpFlushHere =
-          ambVehicle.activeInTrack && smoothAmbX < jx + 12 && smoothAmbX > jx - 90;
+          !isFixedMode &&
+          ambVehicle.activeInTrack &&
+          smoothAmbX < jx + 12 &&
+          smoothAmbX > jx - 90;
 
         const c = juncCtrl[jid];
         c.elapsed += dt;
@@ -952,63 +1042,89 @@ export default function Junction3DView({
 
         // Finite State Machine with Pedestrian Clearance Lock!
         if (c.state === 'EW_GREEN') {
-          c.reason = evpFlushHere ? 'EVP GREEN WAVE' : 'EW MAX-PRESSURE';
-          const wantSwitch =
-            !evpFlushHere &&
-            (isBlocked ||
-              c.elapsed >= VIS_MAX_GREEN ||
-              (c.elapsed >= VIS_MIN_GREEN && (nsPressure >= ewPressure || pcuEW === 0)));
+          c.reason = isFixedMode
+            ? `WEBSTER FIXED (${fixedSec}s)`
+            : evpFlushHere
+            ? 'EVP GREEN WAVE'
+            : 'EW MAX-PRESSURE';
+          const wantSwitch = isFixedMode
+            ? c.elapsed >= fixedSec
+            : !evpFlushHere &&
+              (isBlocked ||
+                c.elapsed >= VIS_MAX_GREEN ||
+                (c.elapsed >= VIS_MIN_GREEN && (nsPressure >= ewPressure || pcuEW === 0)));
           if (wantSwitch) {
             c.state = 'EW_YELLOW';
             c.elapsed = 0;
-            c.reason = isBlocked ? 'EXIT BLOCKED → SWITCH' : 'EW YELLOW CLEARANCE';
+            c.reason = isFixedMode
+              ? `WEBSTER FIXED (${fixedSec}s)`
+              : isBlocked
+              ? 'EXIT BLOCKED → SWITCH'
+              : 'EW YELLOW CLEARANCE';
           }
         } else if (c.state === 'EW_YELLOW') {
-          c.reason = isBlocked ? 'EXIT BLOCKED → CLEAR' : 'YELLOW CLEARANCE';
+          c.reason = isFixedMode
+            ? `WEBSTER FIXED (${fixedSec}s)`
+            : isBlocked
+            ? 'EXIT BLOCKED → CLEAR'
+            : 'YELLOW CLEARANCE';
           if (c.elapsed >= VIS_YELLOW) {
             c.state = 'EW_TO_NS_CLEAR';
             c.elapsed = 0;
           }
         } else if (c.state === 'EW_TO_NS_CLEAR') {
-          if (pedsOnRoad > 0) {
-            c.reason = 'PED CROSSING HOLD';
-          } else {
-            c.reason = 'ALL-RED CLEARANCE';
-          }
+          c.reason = isFixedMode
+            ? `WEBSTER FIXED (${fixedSec}s)`
+            : pedsOnRoad > 0
+            ? 'PED CROSSING HOLD'
+            : 'ALL-RED CLEARANCE';
           if (c.elapsed >= VIS_ALL_RED && !ewBoxOccupied(jx) && pedsOnRoad === 0) {
-            if (evpFlushHere && !isBlocked) {
+            if (!isFixedMode && evpFlushHere && !isBlocked) {
               c.state = 'EW_GREEN';
               c.elapsed = 0;
             } else {
               c.state = 'NS_GREEN';
               c.elapsed = 0;
-              c.reason = 'NS SIDE-ROAD GREEN';
+              c.reason = isFixedMode ? `WEBSTER FIXED (${fixedSec}s)` : 'NS SIDE-ROAD GREEN';
             }
           }
         } else if (c.state === 'NS_GREEN') {
-          c.reason = isBlocked ? 'NS GREEN (EW BLOCKED)' : 'NS SIDE-ROAD GREEN';
-          const wantBackToEW =
-            !isBlocked &&
-            (evpFlushHere ||
-              c.elapsed >= VIS_MAX_GREEN ||
-              (c.elapsed >= VIS_MIN_GREEN && (ewPressure >= nsPressure || pcuNS === 0)));
+          c.reason = isFixedMode
+            ? `WEBSTER FIXED (${fixedSec}s)`
+            : isBlocked
+            ? 'NS GREEN (EW BLOCKED)'
+            : 'NS SIDE-ROAD GREEN';
+          const wantBackToEW = isFixedMode
+            ? c.elapsed >= fixedSec
+            : !isBlocked &&
+              (evpFlushHere ||
+                c.elapsed >= VIS_MAX_GREEN ||
+                (c.elapsed >= VIS_MIN_GREEN && (ewPressure >= nsPressure || pcuNS === 0)));
           if (wantBackToEW) {
             c.state = 'NS_YELLOW';
             c.elapsed = 0;
-            c.reason = 'NS YELLOW CLEARANCE';
+            c.reason = isFixedMode ? `WEBSTER FIXED (${fixedSec}s)` : 'NS YELLOW CLEARANCE';
           }
         } else if (c.state === 'NS_YELLOW') {
-          c.reason = 'YELLOW CLEARANCE';
+          c.reason = isFixedMode ? `WEBSTER FIXED (${fixedSec}s)` : 'YELLOW CLEARANCE';
           if (c.elapsed >= VIS_YELLOW) {
             c.state = 'NS_TO_EW_CLEAR';
             c.elapsed = 0;
           }
         } else if (c.state === 'NS_TO_EW_CLEAR') {
-          c.reason = pedsOnRoad > 0 ? 'PED CROSSING HOLD' : 'ALL-RED CLEARANCE';
+          c.reason = isFixedMode
+            ? `WEBSTER FIXED (${fixedSec}s)`
+            : pedsOnRoad > 0
+            ? 'PED CROSSING HOLD'
+            : 'ALL-RED CLEARANCE';
           if (c.elapsed >= VIS_ALL_RED && !nsBoxOccupied(jid) && pedsOnRoad === 0) {
             c.state = 'EW_GREEN';
             c.elapsed = 0;
-            c.reason = evpFlushHere ? 'EVP GREEN WAVE' : 'EW MAX-PRESSURE';
+            c.reason = isFixedMode
+              ? `WEBSTER FIXED (${fixedSec}s)`
+              : evpFlushHere
+              ? 'EVP GREEN WAVE'
+              : 'EW MAX-PRESSURE';
           }
         }
 
@@ -1024,22 +1140,6 @@ export default function Junction3DView({
         const pedWalkWindowOpen = c.state === 'NS_GREEN' && c.elapsed < VIS_MIN_GREEN - 0.5 && !evpFlushHere;
 
         lightMap[jid] = { ewState, nsState, isBlocked, pedWalkWindowOpen, reason: c.reason };
-
-        const rig = juncRig[jid];
-        setLampState(rig.gantries.ewW, ewState);
-        setLampState(rig.gantries.ewE, ewState);
-        setLampState(rig.gantries.nsN, nsState);
-        setLampState(rig.gantries.nsS, nsState);
-
-        rig.strips.eb.material.color.setHex(colorHexForState(ewState));
-        rig.strips.wb.material.color.setHex(colorHexForState(ewState));
-        rig.strips.sb.material.color.setHex(colorHexForState(nsState));
-        rig.strips.nb.material.color.setHex(colorHexForState(nsState));
-
-        rig.blockerGroup.visible = isBlocked;
-        if (isBlocked) {
-          rig.dangerZone.material.opacity = 0.24 + 0.16 * Math.abs(Math.sin(clock * 4.5));
-        }
       });
 
       // 2. Smart Pedestrian State Machine (NEVER freezes mid-road!)
@@ -1065,14 +1165,7 @@ export default function Junction3DView({
       });
 
       // 3. Smart Driver IDM Physics (every vehicle + ambulance brakes, stops & accelerates smoothly!)
-      const MIN_GAP = 2.1;
-      const IDM_T = 1.15;     // Desired time headway (s)
-      const IDM_A = 4.6;      // Comfortable acceleration (m/s^2)
-      const IDM_B = 6.2;      // Comfortable deceleration (m/s^2)
-      const IDM_SQRT_AB = 2.0 * Math.sqrt(IDM_A * IDM_B);
-
-      const AMB_DEST_X = CORRIDOR_X.J4 + 45;
-      let ambReason = 'IDLE';
+      ambReason = 'IDLE';
 
       tracks.forEach((tr) => {
         const isEW = tr.axis === 'x';
@@ -1249,6 +1342,68 @@ export default function Junction3DView({
           }
         }
       });
+      } // end sub-step simulation loop
+
+      // Per-frame visual updates for signal gantries, countdown badges, stop-line strips & blocker pulse
+      JUNC_IDS.forEach((jid) => {
+        const lm = lightMap[jid];
+        const c = juncCtrl[jid];
+        const rig = juncRig[jid];
+        if (!lm || !c || !rig) return;
+
+        setLampState(rig.gantries.ewW, lm.ewState);
+        setLampState(rig.gantries.ewE, lm.ewState);
+        setLampState(rig.gantries.nsN, lm.nsState);
+        setLampState(rig.gantries.nsS, lm.nsState);
+
+        if (isFixedMode) {
+          const clearTime = VIS_YELLOW + VIS_ALL_RED;
+          let ewRem = 1;
+          let nsRem = 1;
+          if (c.state === 'EW_GREEN') {
+            ewRem = Math.max(1, Math.ceil(fixedSec - c.elapsed));
+            nsRem = Math.max(1, Math.ceil(fixedSec - c.elapsed + clearTime));
+          } else if (c.state === 'EW_YELLOW') {
+            ewRem = Math.max(1, Math.ceil(VIS_YELLOW - c.elapsed));
+            nsRem = Math.max(1, Math.ceil(VIS_YELLOW - c.elapsed + VIS_ALL_RED));
+          } else if (c.state === 'EW_TO_NS_CLEAR') {
+            nsRem = Math.max(1, Math.ceil(VIS_ALL_RED - c.elapsed));
+            ewRem = Math.max(1, Math.ceil(VIS_ALL_RED - c.elapsed + fixedSec + clearTime));
+          } else if (c.state === 'NS_GREEN') {
+            nsRem = Math.max(1, Math.ceil(fixedSec - c.elapsed));
+            ewRem = Math.max(1, Math.ceil(fixedSec - c.elapsed + clearTime));
+          } else if (c.state === 'NS_YELLOW') {
+            nsRem = Math.max(1, Math.ceil(VIS_YELLOW - c.elapsed));
+            ewRem = Math.max(1, Math.ceil(VIS_YELLOW - c.elapsed + VIS_ALL_RED));
+          } else if (c.state === 'NS_TO_EW_CLEAR') {
+            ewRem = Math.max(1, Math.ceil(VIS_ALL_RED - c.elapsed));
+            nsRem = Math.max(1, Math.ceil(VIS_ALL_RED - c.elapsed + fixedSec + clearTime));
+          }
+
+          rig.gantries.ewW.userData.timerSprite.visible = true;
+          rig.gantries.ewE.userData.timerSprite.visible = true;
+          rig.gantries.nsN.userData.timerSprite.visible = true;
+          rig.gantries.nsS.userData.timerSprite.visible = true;
+          updateTimerBadge(rig.gantries.ewW.userData.timerSprite, `${ewRem}s`, lm.ewState);
+          updateTimerBadge(rig.gantries.ewE.userData.timerSprite, `${ewRem}s`, lm.ewState);
+          updateTimerBadge(rig.gantries.nsN.userData.timerSprite, `${nsRem}s`, lm.nsState);
+          updateTimerBadge(rig.gantries.nsS.userData.timerSprite, `${nsRem}s`, lm.nsState);
+        } else {
+          Object.values(rig.gantries).forEach((gt) => {
+            if (gt.userData.timerSprite) gt.userData.timerSprite.visible = false;
+          });
+        }
+
+        rig.strips.eb.material.color.setHex(colorHexForState(lm.ewState));
+        rig.strips.wb.material.color.setHex(colorHexForState(lm.ewState));
+        rig.strips.sb.material.color.setHex(colorHexForState(lm.nsState));
+        rig.strips.nb.material.color.setHex(colorHexForState(lm.nsState));
+
+        rig.blockerGroup.visible = lm.isBlocked;
+        if (lm.isBlocked) {
+          rig.dangerZone.material.opacity = 0.24 + 0.16 * Math.abs(Math.sin(clock * 4.5));
+        }
+      });
 
       // 4. Ambulance Beacons & Follow Camera (synced to REAL obstacle-respecting 3D position!)
       ambulance.visible = ambVehicle.activeInTrack;
@@ -1264,8 +1419,8 @@ export default function Junction3DView({
         if (follow) {
           const desiredTarget = new THREE.Vector3(smoothAmbX + 8, 1.5, 2.45);
           const desiredPos = new THREE.Vector3(smoothAmbX - 24, 15, 24);
-          controls.target.lerp(desiredTarget, Math.min(1, dt * 3.5));
-          camera.position.lerp(desiredPos, Math.min(1, dt * 2.5));
+          controls.target.lerp(desiredTarget, Math.min(1, rawDt * 3.5));
+          camera.position.lerp(desiredPos, Math.min(1, rawDt * 2.5));
         }
       }
 
