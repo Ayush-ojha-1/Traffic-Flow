@@ -43,6 +43,7 @@ export default function App() {
   const [benchmarks, setBenchmarks] = useState(FALLBACK_BENCHMARK_SUMMARY);
   const [benchmarkSource, setBenchmarkSource] = useState('local_fallback');
   const [lastDispatch, setLastDispatch] = useState(null);
+  const [dispatchSeq, setDispatchSeq] = useState(0);
   const [auditResult, setAuditResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [bannerMsg, setBannerMsg] = useState(null);
@@ -151,6 +152,7 @@ export default function App() {
     try {
       const res = await dispatchAmbulance(payload);
       setLastDispatch(res);
+      if (res.accepted) setDispatchSeq((n) => n + 1);
       showNotice(
         res.accepted
           ? `Dispatched ${res.ambulance_id} (${res.severity}) — token verified!`
@@ -251,6 +253,7 @@ export default function App() {
               simRunning={Boolean(simStatus?.running)}
               selectedJunctionId={selectedJunctionId}
               onSelectJunction={setSelectedJunctionId}
+              dispatchSeq={dispatchSeq}
             />
           ) : (
             <CorridorMap tick={tick} />

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { Box, Camera, Layers, Move3d, Navigation, Siren } from 'lucide-react';
+import { Box, Camera, Layers, Move3d, Navigation, Siren, Volume2, VolumeX } from 'lucide-react';
 import { JUNCTION_META } from '../data/fallbackFixtures';
 
 // Continuous 4-junction Pimpri corridor layout along the X axis
@@ -130,11 +130,13 @@ function createVehicleMesh(type, sharedMats) {
     const hlL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.13, 0.08), sharedMats.headlight);
     hlL.position.set(-0.54, 0.58, 1.92);
     const hlR = hlL.clone(); hlR.position.x = 0.54;
-    const tlL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.13, 0.08), sharedMats.taillight);
+    const tlMat = new THREE.MeshBasicMaterial({ color: 0x7f1d1d });
+    const tlL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.13, 0.08), tlMat);
     tlL.position.set(-0.54, 0.58, -1.92);
     const tlR = tlL.clone(); tlR.position.x = 0.54;
     g.add(lower, cabin, glass, hlL, hlR, tlL, tlR);
     g.userData.length = 4.2;
+    g.userData.brakeMat = tlMat;
   }
 
   return g;
@@ -181,8 +183,15 @@ function createAmbulanceMesh() {
   halo.rotation.x = -Math.PI / 2;
   halo.position.y = 0.16;
 
-  g.add(body, stripe, glass, redBeacon, blueBeacon, redLight, blueLight, halo);
-  g.userData = { redBeacon, blueBeacon, redLight, blueLight, halo };
+  // Dynamic rear brake lights so ambulance visibly brakes behind traffic
+  const brakeMat = new THREE.MeshBasicMaterial({ color: 0x7f1d1d });
+  const tlL = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.08), brakeMat);
+  tlL.position.set(-0.62, 0.65, -2.57);
+  const tlR = tlL.clone();
+  tlR.position.x = 0.62;
+
+  g.add(body, stripe, glass, redBeacon, blueBeacon, redLight, blueLight, halo, tlL, tlR);
+  g.userData = { redBeacon, blueBeacon, redLight, blueLight, halo, brakeMat, length: 5.2 };
   return g;
 }
 
@@ -249,14 +258,25 @@ export default function Junction3DView({
   simRunning = false,
   selectedJunctionId,
   onSelectJunction,
+  dispatchSeq = 0,
 }) {
   const containerRef = useRef(null);
   const cameraRef = useRef(null);
   const controlsRef = useRef(null);
-  const stateRef = useRef({ tick, selectedJunctionId, simRunning, followAmb: false, preset: 'corridor' });
+  const sirenRef = useRef(null);
+  const stateRef = useRef({
+    tick,
+    selectedJunctionId,
+    simRunning,
+    followAmb: false,
+    preset: 'corridor',
+    dispatchSeq: 0,
+    sirenMuted: false,
+  });
   const [webglError, setWebglError] = useState(null);
   const [preset, setPreset] = useState('corridor');
   const [followAmb, setFollowAmb] = useState(false);
+  const [sirenMuted, setSirenMuted] = useState(false);
   const [hudSnapshot, setHudSnapshot] = useState({
     ewState: 'GREEN',
     nsState: 'ALL_RED',
@@ -264,20 +284,118 @@ export default function Junction3DView({
     ewPcu: 0,
     nsPcu: 0,
     pedsCrossing: 0,
+    ambActive: false,
+    ambSpeedKmh: 0,
+    ambStatus: 'IDLE',
+    ambProgressPct: 0,
   });
+
+  const stopSiren = () => {
+    const s = sirenRef.current;
+    if (!s) return;
+    sirenRef.current = null;
+    try {
+      s.osc.stop();
+      s.lfo.stop();
+      s.osc.disconnect();
+      s.lfo.disconnect();
+      s.lfoGain.disconnect();
+      s.gain.disconnect();
+      if (s.ctx.state !== 'closed') {
+        s.ctx.close().catch(() => {});
+      }
+    } catch {
+      // Ignore Web Audio teardown errors
+    }
+  };
+
+  const startSiren = () => {
+    try {
+      if (sirenRef.current) {
+        if (sirenRef.current.ctx.state === 'suspended') {
+          sirenRef.current.ctx.resume().catch(() => {});
+        }
+        sirenRef.current.gain.gain.setTargetAtTime(
+          stateRef.current.sirenMuted ? 0 : 0.055,
+          sirenRef.current.ctx.currentTime,
+          0.04
+        );
+        return;
+      }
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      const osc = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      const gain = ctx.createGain();
+
+      // Classic two-tone alternating emergency siren: 650 Hz <-> 920 Hz
+      osc.type = 'sawtooth';
+      osc.frequency.value = 785;
+      lfo.type = 'triangle';
+      lfo.frequency.value = 1.45;
+      lfoGain.gain.value = 135;
+
+      gain.gain.value = stateRef.current.sirenMuted ? 0 : 0.055;
+
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start();
+      lfo.start();
+      sirenRef.current = { ctx, osc, lfo, lfoGain, gain };
+    } catch {
+      // Audio unavailable or blocked by browser autoplay policy
+    }
+  };
+
+  const toggleSirenMute = () => {
+    setSirenMuted((prev) => {
+      const next = !prev;
+      const s = sirenRef.current;
+      if (s) {
+        try {
+          if (!next && s.ctx.state === 'suspended') {
+            s.ctx.resume().catch(() => {});
+          }
+          s.gain.gain.setTargetAtTime(next ? 0 : 0.055, s.ctx.currentTime, 0.04);
+        } catch {
+          // Ignore gain update errors
+        }
+      }
+      return next;
+    });
+  };
 
   const ambActiveProp = Boolean(tick?.ambulance?.active);
 
   const prevAmbActiveRef = useRef(false);
+  const prevDispatchSeqRef = useRef(dispatchSeq);
   useEffect(() => {
-    if (ambActiveProp && !prevAmbActiveRef.current) {
+    const newDispatch = dispatchSeq > prevDispatchSeqRef.current;
+    if (newDispatch || (ambActiveProp && !prevAmbActiveRef.current)) {
       setFollowAmb(true);
       setPreset('follow');
     }
     prevAmbActiveRef.current = ambActiveProp;
-  }, [ambActiveProp]);
+    prevDispatchSeqRef.current = dispatchSeq;
+  }, [ambActiveProp, dispatchSeq]);
 
-  stateRef.current = { tick, selectedJunctionId, simRunning, followAmb, preset };
+  stateRef.current = {
+    tick,
+    selectedJunctionId,
+    simRunning,
+    followAmb,
+    preset,
+    dispatchSeq,
+    sirenMuted,
+  };
 
   const activeJunc =
     (tick?.junctions || []).find((j) => j.id === selectedJunctionId) ||
@@ -584,12 +702,24 @@ export default function Junction3DView({
       juncRig[jid] = { x: jx, gantries, strips, blockerGroup, dangerZone };
     });
 
-    // Dedicated ambulance mesh traveling on clean inner emergency lane z = +0.9
+    // Real-lane Ambulance (joins EB_2.45 traffic track — NEVER passes through other vehicles!)
     const ambulance = createAmbulanceMesh();
     ambulance.rotation.y = Math.PI / 2;
-    ambulance.position.set(CORRIDOR_X.J1 - 15, 0, 0.9);
+    ambulance.position.set(-CORRIDOR_HALF_LEN + 8, 0, 2.45);
     ambulance.visible = false;
     scene.add(ambulance);
+
+    const ambVehicle = {
+      mesh: ambulance,
+      type: 'ambulance',
+      length: 5.2,
+      coord: -CORRIDOR_HALF_LEN + 8,
+      speed: 0,
+      maxSpeed: 18.5,
+      isAmbulance: true,
+      activeInTrack: false,
+      jId: null,
+    };
 
     // Balanced, breathable Indian mixed-traffic tracks (zero overcrowding & zero overlap!)
     const tracks = [];
@@ -625,6 +755,7 @@ export default function Junction3DView({
           coord: pos,
           speed: maxSpeed * 0.7,
           maxSpeed,
+          waitingRespawn: false,
           jId,
         });
       });
@@ -660,6 +791,7 @@ export default function Junction3DView({
         (tr) =>
           (tr.dir === 'EB' || tr.dir === 'WB') &&
           tr.vehicles.some((v) => {
+            if (v.waitingRespawn) return false;
             const worldX = tr.sign * v.coord;
             return worldX > jx - 7.8 && worldX < jx + 7.8;
           })
@@ -670,6 +802,7 @@ export default function Junction3DView({
           (tr.dir === 'SB' || tr.dir === 'NB') &&
           tr.jId === jid &&
           tr.vehicles.some((v) => {
+            if (v.waitingRespawn) return false;
             const worldZ = tr.sign * v.coord;
             return worldZ > -9.2 && worldZ < 9.2;
           })
@@ -683,6 +816,7 @@ export default function Junction3DView({
       tracks.forEach((tr) => {
         if (tr.axis === 'x') {
           tr.vehicles.forEach((v) => {
+            if (v.waitingRespawn) return;
             const front = v.coord + 0.5 * v.length;
             const stopCoord = tr.sign * jx - 8.5;
             const dist = stopCoord - front;
@@ -692,6 +826,7 @@ export default function Junction3DView({
           });
         } else if (tr.jId === jid) {
           tr.vehicles.forEach((v) => {
+            if (v.waitingRespawn) return;
             const front = v.coord + 0.5 * v.length;
             const stopCoord = -11.5;
             const dist = stopCoord - front;
@@ -724,6 +859,8 @@ export default function Junction3DView({
     let clock = 0;
     let hudTimer = 0;
     let smoothAmbX = CORRIDOR_X.J1 - 16;
+    let lastDispatchSeqSeen = stateRef.current.dispatchSeq;
+    let prevTickAmbOn = false;
 
     const animate = (now) => {
       animId = requestAnimationFrame(animate);
@@ -732,11 +869,45 @@ export default function Junction3DView({
       clock += dt;
       hudTimer += dt;
 
-      const { tick: curTick, followAmb: follow, selectedJunctionId: selId } = stateRef.current;
+      const {
+        tick: curTick,
+        followAmb: follow,
+        selectedJunctionId: selId,
+        dispatchSeq: curDispatchSeq,
+      } = stateRef.current;
       const jList = curTick?.junctions || [];
       const blockedJunc = curTick?.faults?.blocked_exit_junc || null;
       const amb = curTick?.ambulance;
       const ambOn = Boolean(amb?.active);
+
+      const shouldLaunchAmb =
+        curDispatchSeq > lastDispatchSeqSeen || (ambOn && !prevTickAmbOn);
+      lastDispatchSeqSeen = curDispatchSeq;
+      prevTickAmbOn = ambOn;
+
+      // Full-journey ambulance lifecycle decoupled from backend tick.ambulance.active
+      // Launches on dispatch and stays active until physically reaching J4 + 45m!
+      const ebInnerTrack = tracks.find((t) => t.id === 'EB_2.45_main');
+      if (ebInnerTrack && shouldLaunchAmb && !ambVehicle.activeInTrack) {
+        const activeOnLane = ebInnerTrack.vehicles
+          .filter((v) => !v.waitingRespawn && !v.isAmbulance)
+          .sort((a, b) => a.coord - b.coord);
+        let spawnX = -CORRIDOR_HALF_LEN + 6;
+        if (activeOnLane.length > 0) {
+          const rear = activeOnLane[0];
+          spawnX = Math.min(spawnX, rear.coord - (0.5 * rear.length + 0.5 * ambVehicle.length + 5.0));
+        }
+        ambVehicle.coord = Math.max(-CORRIDOR_HALF_LEN + 3, spawnX);
+        ambVehicle.speed = 6.0;
+        ambVehicle.activeInTrack = true;
+        ambulance.visible = true;
+        ambulance.position.set(ambVehicle.coord, 0, 2.45);
+        ebInnerTrack.vehicles.push(ambVehicle);
+        startSiren();
+      }
+      if (ambVehicle.activeInTrack) {
+        smoothAmbX = ambVehicle.coord;
+      }
 
       // 1. Update Smart Adaptive Signal Controller for each junction (J1..J4)
       const lightMap = {};
@@ -748,9 +919,7 @@ export default function Junction3DView({
           Number(jData.exit_occ || 0) >= 0.85;
         const jx = CORRIDOR_X[jid];
         const evpFlushHere =
-          jData.evp_state === 'QUEUE_FLUSH' ||
-          jData.evp_state === 'GREEN_HOLD' ||
-          (ambOn && smoothAmbX < jx + 12 && smoothAmbX > jx - 68);
+          ambVehicle.activeInTrack && smoothAmbX < jx + 12 && smoothAmbX > jx - 90;
 
         const c = juncCtrl[jid];
         c.elapsed += dt;
@@ -886,33 +1055,58 @@ export default function Junction3DView({
         p.mesh.position.z = p.z;
       });
 
-      // 3. Hard Collision-Free Car-Following Physics (front-to-back per track)
-      const MIN_GAP = 2.0;
+      // 3. Smart Driver IDM Physics (every vehicle + ambulance brakes, stops & accelerates smoothly!)
+      const MIN_GAP = 2.1;
+      const IDM_T = 1.15;     // Desired time headway (s)
+      const IDM_A = 4.6;      // Comfortable acceleration (m/s^2)
+      const IDM_B = 6.2;      // Comfortable deceleration (m/s^2)
+      const IDM_SQRT_AB = 2.0 * Math.sqrt(IDM_A * IDM_B);
+
+      const AMB_DEST_X = CORRIDOR_X.J4 + 45;
+      let ambReason = 'IDLE';
+
       tracks.forEach((tr) => {
         const isEW = tr.axis === 'x';
         const limit = isEW ? CORRIDOR_HALF_LEN : CROSS_HALF_LEN;
-        tr.vehicles.sort((a, b) => b.coord - a.coord);
 
-        for (let i = 0; i < tr.vehicles.length; i++) {
-          const v = tr.vehicles[i];
-          let targetSpeed = v.maxSpeed;
+        // Exclude waitingRespawn vehicles from IDM sorting, leader checks, and movement
+        const activeVehicles = tr.vehicles.filter((v) => !v.waitingRespawn);
+        activeVehicles.sort((a, b) => b.coord - a.coord);
+
+        for (let i = 0; i < activeVehicles.length; i++) {
+          const v = activeVehicles[i];
+          const front = v.coord + 0.5 * v.length;
+
+          // Siren-aware yield: EB vehicles within 115m ahead of the active ambulance accelerate briskly to clear the lane
+          const aheadOfAmb =
+            tr.id === 'EB_2.45_main' &&
+            ambVehicle.activeInTrack &&
+            !v.isAmbulance &&
+            v.coord > ambVehicle.coord &&
+            v.coord - ambVehicle.coord <= 115;
+          const effMaxSpeed = aheadOfAmb ? v.maxSpeed * 1.55 : v.maxSpeed;
+          const effAccel = aheadOfAmb ? IDM_A * 1.9 : IDM_A;
+
+          // Nearest obstacle distance (s_gap) & approaching speed diff (dv)
+          let minGap = 9999;
+          let dvAhead = 0;
           let hardMaxCoord = Infinity;
+          let obstacleKind = 'NONE';
 
-          // Leader bumper clamp
+          // Obstacle A: Leader vehicle ahead in the exact same lane (cars, buses, autos, bikes & ambulance!)
           if (i > 0) {
-            const ahead = tr.vehicles[i - 1];
+            const ahead = activeVehicles[i - 1];
             const minCenterDist = 0.5 * v.length + 0.5 * ahead.length + MIN_GAP;
             const gap = ahead.coord - v.coord - minCenterDist;
             hardMaxCoord = Math.min(hardMaxCoord, ahead.coord - minCenterDist);
-            if (gap <= 0.25) {
-              targetSpeed = 0;
-            } else if (gap < 11.0) {
-              targetSpeed = Math.min(targetSpeed, Math.max(0, ahead.speed * 0.9, (gap / 11.0) * v.maxSpeed));
+            if (gap < minGap) {
+              minGap = gap;
+              dvAhead = v.speed - ahead.speed;
+              obstacleKind = 'VEHICLE';
             }
           }
 
-          // Stop lines + conflict box + pedestrian safety hold
-          const front = v.coord + 0.5 * v.length;
+          // Obstacle B: Red/Yellow stop lines, mid-crosswalk peds, conflict box & J2 stalled hazard car
           if (isEW) {
             for (const jid of JUNC_IDS) {
               const jx = CORRIDOR_X[jid];
@@ -923,19 +1117,21 @@ export default function Junction3DView({
               const needStop =
                 st.ewState !== 'GREEN' ||
                 pedOnCw ||
-                (distToStop >= -0.2 && distToStop < 3.0 && nsBoxOccupied(jid));
-              if (needStop && distToStop >= -0.5 && distToStop < 22.0) {
+                (distToStop >= -0.2 && distToStop < 3.5 && nsBoxOccupied(jid));
+              if (needStop && distToStop >= -0.6 && distToStop < minGap) {
                 hardMaxCoord = Math.min(hardMaxCoord, stopCoord - 0.5 * v.length);
-                if (distToStop <= 0.6) targetSpeed = 0;
-                else targetSpeed = Math.min(targetSpeed, (distToStop / 22.0) * v.maxSpeed);
+                minGap = distToStop;
+                dvAhead = v.speed; // stationary obstacle
+                obstacleKind = pedOnCw ? 'PEDESTRIAN' : 'SIGNAL';
               }
               if (tr.dir === 'EB' && st.isBlocked) {
                 const hazardBack = jx + 15.0;
                 const dHaz = hazardBack - front;
-                if (dHaz >= -0.5 && dHaz < 16.0) {
+                if (dHaz >= -0.6 && dHaz < minGap) {
                   hardMaxCoord = Math.min(hardMaxCoord, hazardBack - 0.5 * v.length);
-                  if (dHaz <= 0.8) targetSpeed = 0;
-                  else targetSpeed = Math.min(targetSpeed, (dHaz / 16.0) * v.maxSpeed);
+                  minGap = dHaz;
+                  dvAhead = v.speed;
+                  obstacleKind = 'BLOCKED_EXIT';
                 }
               }
             }
@@ -945,46 +1141,110 @@ export default function Junction3DView({
             const distToStop = stopCoord - front;
             const needStop =
               st.nsState !== 'GREEN' ||
-              (distToStop >= -0.2 && distToStop < 3.0 && ewBoxOccupied(CORRIDOR_X[tr.jId]));
-            if (needStop && distToStop >= -0.5 && distToStop < 18.0) {
+              (distToStop >= -0.2 && distToStop < 3.5 && ewBoxOccupied(CORRIDOR_X[tr.jId]));
+            if (needStop && distToStop >= -0.6 && distToStop < minGap) {
               hardMaxCoord = Math.min(hardMaxCoord, stopCoord - 0.5 * v.length);
-              if (distToStop <= 0.6) targetSpeed = 0;
-              else targetSpeed = Math.min(targetSpeed, (distToStop / 18.0) * v.maxSpeed);
+              minGap = distToStop;
+              dvAhead = v.speed;
+              obstacleKind = 'SIGNAL';
             }
           }
 
-          const accelRate = targetSpeed < v.speed ? 10.5 : 4.8;
-          v.speed += (targetSpeed - v.speed) * Math.min(1, dt * accelRate);
-          if (v.speed < 0.08 && targetSpeed === 0) v.speed = 0;
+          // Intelligent Driver Model (IDM) smooth acceleration / braking
+          const freeTerm = Math.pow(v.speed / Math.max(effMaxSpeed, 0.1), 4);
+          let intTerm = 0;
+          if (minGap < 60) {
+            const sStar =
+              (obstacleKind === 'VEHICLE' ? 1.5 : 0.8) +
+              Math.max(0, v.speed * IDM_T + (v.speed * dvAhead) / IDM_SQRT_AB);
+            intTerm = Math.pow(sStar / Math.max(minGap, 0.2), 2);
+          }
+          const accel = Math.max(-12.0, Math.min(effAccel * 1.4, effAccel * (1.0 - freeTerm - intTerm)));
+
+          const prevSpeed = v.speed;
+          v.speed = Math.max(0, Math.min(effMaxSpeed, v.speed + accel * dt));
+          if (minGap <= 0.35 && dvAhead >= 0) v.speed = 0;
 
           v.coord = Math.min(hardMaxCoord, v.coord + v.speed * dt);
 
-          // Safe wrap-around respawn only if entry zone is clear
-          if (v.coord > limit) {
-            const rearMost = tr.vehicles[tr.vehicles.length - 1];
-            const spawnCoord = -limit;
-            const minSpawnClear = 0.5 * v.length + 0.5 * rearMost.length + MIN_GAP + 4.0;
-            if (rearMost === v || rearMost.coord - spawnCoord > minSpawnClear) {
-              v.coord = spawnCoord;
+          // Update dynamic brake lights
+          if (v.mesh.userData.brakeMat) {
+            const isBraking = accel < -1.0 || v.speed < 0.4 || (prevSpeed - v.speed) > 0.05;
+            v.mesh.userData.brakeMat.color.setHex(isBraking ? 0xff1e1e : 0x5c1111);
+          }
+
+          // Track live ambulance status for HUD
+          if (v.isAmbulance) {
+            if (v.speed <= 0.6) {
+              ambReason =
+                obstacleKind === 'VEHICLE'
+                  ? 'WAITING BEHIND VEHICLE'
+                  : obstacleKind === 'BLOCKED_EXIT'
+                  ? 'STOPPED AT EXIT BLOCK'
+                  : obstacleKind === 'PEDESTRIAN'
+                  ? 'YIELDING TO PEDESTRIAN'
+                  : 'WAITING AT SIGNAL';
+            } else if (v.speed < 11.5 && minGap < 28) {
+              ambReason =
+                obstacleKind === 'VEHICLE'
+                  ? 'SLOWING FOR TRAFFIC'
+                  : obstacleKind === 'BLOCKED_EXIT'
+                  ? 'SLOWING FOR BLOCKAGE'
+                  : 'SLOWING FOR SIGNAL';
+            } else {
+              ambReason = 'CRUISING (CLEAR LANE)';
             }
+          }
+
+          // Destination-only removal/recycle: vehicles NEVER disappear mid-road
+          if (v.isAmbulance) {
+            if (v.coord >= AMB_DEST_X) {
+              tr.vehicles = tr.vehicles.filter((x) => !x.isAmbulance);
+              ambVehicle.activeInTrack = false;
+              ambulance.visible = false;
+              stopSiren();
+              continue;
+            }
+          } else if (v.coord >= limit) {
+            v.waitingRespawn = true;
+            v.mesh.visible = false;
+            v.speed = 0;
+            continue;
           }
 
           if (isEW) v.mesh.position.x = tr.sign * v.coord;
           else v.mesh.position.z = tr.sign * v.coord;
         }
+
+        // Respawn waiting vehicles cleanly at entry (-limit) only when headway is clear
+        const waiting = tr.vehicles.filter((v) => v.waitingRespawn && !v.isAmbulance);
+        if (waiting.length > 0) {
+          const remainingActive = tr.vehicles.filter((v) => !v.waitingRespawn);
+          const rearMost = remainingActive.reduce(
+            (m, x) => (!m || x.coord < m.coord ? x : m),
+            null
+          );
+          const spawnCoord = -limit;
+          for (const wv of waiting) {
+            const minSpawnClear =
+              rearMost ? 0.5 * wv.length + 0.5 * rearMost.length + MIN_GAP + 4.0 : 0;
+            if (!rearMost || rearMost.coord - spawnCoord > minSpawnClear) {
+              wv.waitingRespawn = false;
+              wv.coord = spawnCoord;
+              wv.speed = wv.maxSpeed * 0.55;
+              wv.mesh.visible = true;
+              if (isEW) wv.mesh.position.x = tr.sign * wv.coord;
+              else wv.mesh.position.z = tr.sign * wv.coord;
+              break;
+            }
+          }
+        }
       });
 
-      // 4. Continuous J1 -> J4 Ambulance journey synced to real 2D GPS progress
-      ambulance.visible = ambOn;
-      if (ambOn) {
-        const targetX = gpsToCorridorX(amb.lat, amb.lon);
-        if (targetX != null) {
-          smoothAmbX += (targetX - smoothAmbX) * Math.min(1, dt * 4.5);
-        } else {
-          smoothAmbX += dt * 18.0;
-          if (smoothAmbX > CORRIDOR_X.J4 + 28) smoothAmbX = CORRIDOR_X.J1 - 24;
-        }
-        ambulance.position.set(smoothAmbX, 0, 0.9);
+      // 4. Ambulance Beacons & Follow Camera (synced to REAL obstacle-respecting 3D position!)
+      ambulance.visible = ambVehicle.activeInTrack;
+      if (ambVehicle.activeInTrack) {
+        smoothAmbX = ambVehicle.coord;
         const blink = Math.sin(clock * 15.0) > 0;
         ambulance.userData.redBeacon.material.color.setHex(blink ? 0xff2244 : 0x440011);
         ambulance.userData.blueBeacon.material.color.setHex(blink ? 0x001a33 : 0x0ea5e9);
@@ -993,7 +1253,7 @@ export default function Junction3DView({
         ambulance.userData.halo.scale.setScalar(1.0 + 0.14 * Math.sin(clock * 6.0));
 
         if (follow) {
-          const desiredTarget = new THREE.Vector3(smoothAmbX + 8, 1.5, 0.9);
+          const desiredTarget = new THREE.Vector3(smoothAmbX + 8, 1.5, 2.45);
           const desiredPos = new THREE.Vector3(smoothAmbX - 24, 15, 24);
           controls.target.lerp(desiredTarget, Math.min(1, dt * 3.5));
           camera.position.lerp(desiredPos, Math.min(1, dt * 2.5));
@@ -1006,6 +1266,10 @@ export default function Junction3DView({
         const jid = selId || 'J1';
         const lm = lightMap[jid];
         const c = juncCtrl[jid];
+        const realAmbPct = Math.max(
+          0,
+          Math.min(100, ((ambVehicle.coord - CORRIDOR_X.J1) / (CORRIDOR_X.J4 - CORRIDOR_X.J1)) * 100)
+        );
         if (lm && c) {
           setHudSnapshot({
             ewState: lm.ewState,
@@ -1014,6 +1278,10 @@ export default function Junction3DView({
             ewPcu: c.ewPcu,
             nsPcu: c.nsPcu,
             pedsCrossing: c.pedsOnRoad,
+            ambActive: ambVehicle.activeInTrack,
+            ambSpeedKmh: Math.round(ambVehicle.speed * 3.6),
+            ambStatus: ambReason,
+            ambProgressPct: realAmbPct,
           });
         }
       }
@@ -1025,6 +1293,7 @@ export default function Junction3DView({
 
     return () => {
       cancelAnimationFrame(animId);
+      stopSiren();
       ro.disconnect();
       controls.dispose();
       renderer.dispose();
@@ -1119,23 +1388,44 @@ export default function Junction3DView({
           <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
         )}
 
-        {/* Ambulance Progress Bar */}
-        {ambActiveProp && !webglError && (
-          <div className="absolute top-3 left-1/2 -translate-x-1/2 w-[310px] sm:w-[380px] rounded-lg bg-slate-950/90 backdrop-blur border border-rose-500/60 px-3 py-2 shadow-xl">
-            <div className="flex items-center justify-between text-[10px] mb-1.5">
+        {/* Ambulance Progress Bar (stays visible for the entire J1->J4 3D journey) */}
+        {hudSnapshot.ambActive && !webglError && (
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 w-[340px] sm:w-[430px] rounded-lg bg-slate-950/90 backdrop-blur border border-rose-500/60 px-3 py-2 shadow-xl">
+            <div className="flex items-center justify-between gap-2 text-[10px] mb-1">
               <span className="flex items-center gap-1.5 font-bold text-rose-300">
                 <Siren className="w-3.5 h-3.5 animate-pulse" />
-                {tick?.ambulance?.id || 'AMB'} &bull; {tick?.ambulance?.severity || 'CODE_1'}
+                {tick?.ambulance?.id || 'AMB'} &bull; {hudSnapshot.ambSpeedKmh} km/h
               </span>
-              <span className="font-mono text-slate-200">
-                ETA {tick?.ambulance?.eta_sec != null ? `${Number(tick.ambulance.eta_sec).toFixed(0)}s` : '--'}
-                {' '}&bull; T_flush {tick?.ambulance?.t_flush_sec != null ? `${Number(tick.ambulance.t_flush_sec).toFixed(0)}s` : '--'}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={`font-mono text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                    hudSnapshot.ambStatus.startsWith('WAITING') || hudSnapshot.ambStatus.startsWith('STOPPED')
+                      ? 'bg-rose-500/25 text-rose-200'
+                      : hudSnapshot.ambStatus.startsWith('SLOWING')
+                      ? 'bg-amber-500/25 text-amber-200'
+                      : 'bg-emerald-500/25 text-emerald-200'
+                  }`}
+                >
+                  {hudSnapshot.ambStatus}
+                </span>
+                <button
+                  type="button"
+                  onClick={toggleSirenMute}
+                  title={sirenMuted ? 'Unmute ambulance siren' : 'Mute ambulance siren'}
+                  className="p-1 rounded bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 transition"
+                >
+                  {sirenMuted ? (
+                    <VolumeX className="w-3 h-3 text-slate-400" />
+                  ) : (
+                    <Volume2 className="w-3 h-3 text-rose-300" />
+                  )}
+                </button>
+              </div>
             </div>
-            <div className="relative h-1.5 rounded-full bg-slate-800">
+            <div className="relative h-1.5 rounded-full bg-slate-800 mt-1.5">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-rose-500 to-amber-400 transition-all duration-500"
-                style={{ width: `${ambProgressPct}%` }}
+                className="h-full rounded-full bg-gradient-to-r from-rose-500 to-amber-400 transition-all duration-300"
+                style={{ width: `${hudSnapshot.ambProgressPct || ambProgressPct}%` }}
               />
               {JUNC_IDS.map((jid, i) => (
                 <div
