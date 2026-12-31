@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: pravah-traffic-flow
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/sim/status
+    autoDeploy: true
