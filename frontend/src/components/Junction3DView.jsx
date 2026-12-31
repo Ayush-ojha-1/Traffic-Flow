@@ -7,8 +7,8 @@ import { JUNCTION_META } from '../data/fallbackFixtures';
 // Continuous 4-junction Pimpri corridor layout along the X axis
 const CORRIDOR_X = { J1: -120, J2: -40, J3: 40, J4: 120 };
 const JUNC_IDS = ['J1', 'J2', 'J3', 'J4'];
-const CORRIDOR_HALF_LEN = 185; // x in [-185, +185]
-const CROSS_HALF_LEN = 64;     // z in [-64, +64]
+const CORRIDOR_HALF_LEN = 235; // x in [-235, +235]
+const CROSS_HALF_LEN = 88;     // z in [-88, +88]
 const J1_LAT = 18.627921;
 const J1_LON = 73.800915;
 const J4_LAT = 18.619467;
@@ -25,6 +25,7 @@ const PCU_WEIGHT = {
 // Smart 3D adaptive signal bounds (responsive visual cadence)
 const VIS_MIN_GREEN = 5.5;
 const VIS_MAX_GREEN = 12.0;
+const VIS_STARVATION_CAP = 20.0;
 const VIS_YELLOW = 2.0;
 const VIS_ALL_RED = 1.2;
 
@@ -37,7 +38,7 @@ const ON_ROAD_Z = 8.9;
 const PED_WALK_SPEED = 2.6;
 
 const CAMERA_PRESETS = {
-  corridor: { label: 'Full Corridor', pos: [0, 92, 148], target: [0, 0, 0] },
+  corridor: { label: 'Full Corridor', pos: [0, 102, 168], target: [0, 0, 0] },
   iso: { label: 'Junction Iso', posOff: [26, 25, 30], targetOff: [0, 0, 0] },
   top: { label: 'Top-Down', posOff: [0.1, 48, 0.1], targetOff: [0, 0, 0] },
   street: { label: 'Street Level', posOff: [-24, 5.5, 11], targetOff: [6, 1.5, 0] },
@@ -547,7 +548,7 @@ export default function Junction3DView({
       45,
       (el.clientWidth || 800) / (el.clientHeight || 410),
       0.5,
-      550
+      700
     );
     camera.position.set(...CAMERA_PRESETS.corridor.pos);
     cameraRef.current = camera;
@@ -557,7 +558,7 @@ export default function Junction3DView({
     controls.dampingFactor = 0.08;
     controls.maxPolarAngle = Math.PI / 2.06;
     controls.minDistance = 12;
-    controls.maxDistance = 240;
+    controls.maxDistance = 300;
     controlsRef.current = controls;
 
     scene.add(new THREE.HemisphereLight(0xbfdbfe, 0x1e293b, 1.35));
@@ -596,12 +597,12 @@ export default function Junction3DView({
 
     // Ground plane + grid
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(520, 220),
+      new THREE.PlaneGeometry(620, 280),
       new THREE.MeshStandardMaterial({ color: 0x0d1526, roughness: 0.95 })
     );
     ground.rotation.x = -Math.PI / 2;
     scene.add(ground);
-    const grid = new THREE.GridHelper(460, 46, 0x1e293b, 0x111d33);
+    const grid = new THREE.GridHelper(580, 58, 0x1e293b, 0x111d33);
     grid.position.y = 0.01;
     scene.add(grid);
 
@@ -697,6 +698,23 @@ export default function Junction3DView({
         nb: mkStrip(5.0, 0.55, jx + 2.85, 11.2),
       };
 
+      // Queue-threshold detector lines (visible only in Pravah Adaptive mode)
+      const mkThresh = (w, d, sx, sz) => {
+        const line = new THREE.Mesh(
+          new THREE.BoxGeometry(w, 0.04, d),
+          new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.45 })
+        );
+        line.position.set(sx, 0.125, sz);
+        scene.add(line);
+        return line;
+      };
+      const threshLines = {
+        eb: mkThresh(0.55, 7.6, jx - 24, 4.0),
+        wb: mkThresh(0.55, 7.6, jx + 24, -4.0),
+        sb: mkThresh(5.5, 0.55, jx - 2.85, -24.5),
+        nb: mkThresh(5.5, 0.55, jx + 2.85, 24.5),
+      };
+
       // 4 Signal gantries
       const gantries = {
         ewW: createSignalGantry(jx - 9.6, 9.5, 0, poleMat, boxMat),
@@ -780,7 +798,7 @@ export default function Junction3DView({
         nsPcu: 0,
         pedsOnRoad: 0,
       };
-      juncRig[jid] = { x: jx, gantries, strips, blockerGroup, dangerZone };
+      juncRig[jid] = { x: jx, gantries, strips, threshLines, blockerGroup, dangerZone };
     });
 
     // Real-lane Ambulance (joins EB_2.45 traffic track — NEVER passes through other vehicles!)
@@ -853,20 +871,20 @@ export default function Junction3DView({
       );
     };
 
-    // Balanced EW arterial (23 well-spaced vehicles across 370m instead of 60 packed!)
-    spawnTrack('EB', 5.4, ['car', 'bus', 'auto_rickshaw', 'car', 'car'], 155, 68);
-    spawnTrack('EB', 2.45, ['car', 'auto_rickshaw', 'car', 'car'], 125, 76);
-    spawnTrack('EB', 3.95, ['two_wheeler', 'two_wheeler', 'two_wheeler', 'two_wheeler'], 140, 82);
+    // Balanced EW arterial scaled for the extended 470m corridor
+    spawnTrack('EB', 5.4, ['car', 'bus', 'auto_rickshaw', 'car', 'car', 'auto_rickshaw', 'car'], 205, 62);
+    spawnTrack('EB', 2.45, ['car', 'auto_rickshaw', 'car', 'car', 'auto_rickshaw', 'car'], 190, 70);
+    spawnTrack('EB', 3.95, ['two_wheeler', 'two_wheeler', 'two_wheeler', 'two_wheeler', 'two_wheeler'], 195, 80);
 
-    spawnTrack('WB', -5.4, ['bus', 'car', 'auto_rickshaw', 'car'], 150, 78);
-    spawnTrack('WB', -2.45, ['car', 'auto_rickshaw', 'car'], 118, 92);
-    spawnTrack('WB', -3.95, ['two_wheeler', 'two_wheeler', 'two_wheeler'], 135, 96);
+    spawnTrack('WB', -5.4, ['bus', 'car', 'auto_rickshaw', 'car', 'bus', 'car'], 200, 70);
+    spawnTrack('WB', -2.45, ['car', 'auto_rickshaw', 'car', 'car', 'auto_rickshaw'], 185, 82);
+    spawnTrack('WB', -3.95, ['two_wheeler', 'two_wheeler', 'two_wheeler', 'two_wheeler'], 190, 92);
 
-    // Responsive NS cross-streets at all 4 junctions
+    // Responsive NS cross-streets scaled for the extended 176m side roads
     JUNC_IDS.forEach((jid, idx) => {
       const jx = CORRIDOR_X[jid];
-      spawnTrack('SB', jx - 2.85, ['car', 'auto_rickshaw'], 26 - idx * 4, 24, jid);
-      spawnTrack('NB', jx + 2.85, ['two_wheeler', 'car'], 28 - idx * 3, 24, jid);
+      spawnTrack('SB', jx - 2.85, ['car', 'auto_rickshaw', 'car', 'two_wheeler'], 58 - idx * 4, 32, jid);
+      spawnTrack('NB', jx + 2.85, ['two_wheeler', 'car', 'auto_rickshaw', 'car'], 60 - idx * 3, 32, jid);
     });
 
     const ewBoxOccupied = (jx) =>
@@ -920,6 +938,47 @@ export default function Junction3DView({
         }
       });
       return { pcuEW, pcuNS };
+    };
+
+    const checkThresholds = (jid) => {
+      const jx = CORRIDOR_X[jid];
+      const hitForDir = (tr, stopCoord, threshCoord) => {
+        let nearStop = false;
+        let crossedThresh = false;
+        tr.vehicles.forEach((v) => {
+          if (v.waitingRespawn || v.isAmbulance) return;
+          const front = v.coord + 0.5 * v.length;
+          const rear = v.coord - 0.5 * v.length;
+          const distToStop = stopCoord - front;
+          if (distToStop >= -1 && distToStop <= 10 && v.speed < 3.5) nearStop = true;
+          if (v.speed < 5.5 && rear <= threshCoord + 2.5 && rear >= threshCoord - 12) crossedThresh = true;
+        });
+        return nearStop && crossedThresh;
+      };
+
+      let ebThreshHit = false;
+      let wbThreshHit = false;
+      let sbThreshHit = false;
+      let nbThreshHit = false;
+      tracks.forEach((tr) => {
+        if (tr.dir === 'EB') {
+          if (hitForDir(tr, jx - 9.7, jx - 24)) ebThreshHit = true;
+        } else if (tr.dir === 'WB') {
+          if (hitForDir(tr, -jx - 9.7, -jx - 24)) wbThreshHit = true;
+        } else if (tr.jId === jid && tr.dir === 'SB') {
+          if (hitForDir(tr, -11.5, -24.5)) sbThreshHit = true;
+        } else if (tr.jId === jid && tr.dir === 'NB') {
+          if (hitForDir(tr, -11.5, -24.5)) nbThreshHit = true;
+        }
+      });
+      return {
+        ebThreshHit,
+        wbThreshHit,
+        sbThreshHit,
+        nbThreshHit,
+        ewThreshHit: ebThreshHit || wbThreshHit,
+        nsThreshHit: sbThreshHit || nbThreshHit,
+      };
     };
 
     const pedsCrossingAt = (jid) =>
@@ -1066,11 +1125,19 @@ export default function Junction3DView({
           !isFixedMode &&
           ambVehicle.activeInTrack &&
           smoothAmbX < jx + 12 &&
-          smoothAmbX > jx - 90;
+          smoothAmbX > jx - 105;
 
         const c = juncCtrl[jid];
         c.elapsed += dt;
         const { pcuEW, pcuNS } = measurePressure(jid);
+        const {
+          ebThreshHit,
+          wbThreshHit,
+          sbThreshHit,
+          nbThreshHit,
+          ewThreshHit,
+          nsThreshHit,
+        } = checkThresholds(jid);
         c.ewPcu = pcuEW;
         c.nsPcu = pcuNS;
         const pedsOnRoad = pedsCrossingAt(jid);
@@ -1090,19 +1157,20 @@ export default function Junction3DView({
         const ewPressure = pcuEW + c.ewWait * 0.45;
         const nsPressure = pcuNS + c.nsWait * 0.65;
 
-        // Finite State Machine with Pedestrian Clearance Lock!
+        // Finite State Machine with Queue-Threshold Trigger + Immediate Ambulance EVP Override!
         if (c.state === 'EW_GREEN') {
           c.reason = isFixedMode
             ? `WEBSTER FIXED (${fixedSec}s)`
             : evpFlushHere
-            ? 'EVP GREEN WAVE'
+            ? 'EVP OVERRIDE (BYPASS THRESHOLD)'
             : 'EW MAX-PRESSURE';
           const wantSwitch = isFixedMode
             ? c.elapsed >= fixedSec
             : !evpFlushHere &&
               (isBlocked ||
-                c.elapsed >= VIS_MAX_GREEN ||
-                (c.elapsed >= VIS_MIN_GREEN && (nsPressure >= ewPressure || pcuEW === 0)));
+                c.elapsed >= VIS_STARVATION_CAP ||
+                (c.elapsed >= VIS_MIN_GREEN && nsThreshHit) ||
+                (c.elapsed >= VIS_MIN_GREEN && pcuEW === 0 && pcuNS > 0));
           if (wantSwitch) {
             c.state = 'EW_YELLOW';
             c.elapsed = 0;
@@ -1110,6 +1178,8 @@ export default function Junction3DView({
               ? `WEBSTER FIXED (${fixedSec}s)`
               : isBlocked
               ? 'EXIT BLOCKED → SWITCH'
+              : nsThreshHit
+              ? 'NS THRESHOLD TRIGGERED'
               : 'EW YELLOW CLEARANCE';
           }
         } else if (c.state === 'EW_YELLOW') {
@@ -1148,12 +1218,19 @@ export default function Junction3DView({
             ? c.elapsed >= fixedSec
             : !isBlocked &&
               (evpFlushHere ||
-                c.elapsed >= VIS_MAX_GREEN ||
-                (c.elapsed >= VIS_MIN_GREEN && (ewPressure >= nsPressure || pcuNS === 0)));
+                c.elapsed >= VIS_STARVATION_CAP ||
+                (c.elapsed >= VIS_MIN_GREEN && ewThreshHit) ||
+                (c.elapsed >= VIS_MIN_GREEN && pcuNS === 0 && pcuEW > 0));
           if (wantBackToEW) {
             c.state = 'NS_YELLOW';
             c.elapsed = 0;
-            c.reason = isFixedMode ? `WEBSTER FIXED (${fixedSec}s)` : 'NS YELLOW CLEARANCE';
+            c.reason = isFixedMode
+              ? `WEBSTER FIXED (${fixedSec}s)`
+              : evpFlushHere
+              ? 'EVP OVERRIDE → CLEARING NS'
+              : ewThreshHit
+              ? 'EW THRESHOLD TRIGGERED'
+              : 'NS YELLOW CLEARANCE';
           }
         } else if (c.state === 'NS_YELLOW') {
           c.reason = isFixedMode ? `WEBSTER FIXED (${fixedSec}s)` : 'YELLOW CLEARANCE';
@@ -1189,7 +1266,20 @@ export default function Junction3DView({
         // Allow new pedestrians to START crossing ONLY during NS_GREEN with time left (so they finish before EW turns green!)
         const pedWalkWindowOpen = c.state === 'NS_GREEN' && c.elapsed < VIS_MIN_GREEN - 0.5 && !evpFlushHere;
 
-        lightMap[jid] = { ewState, nsState, isBlocked, pedWalkWindowOpen, reason: c.reason };
+        lightMap[jid] = {
+          ewState,
+          nsState,
+          isBlocked,
+          pedWalkWindowOpen,
+          reason: c.reason,
+          ebThreshHit,
+          wbThreshHit,
+          sbThreshHit,
+          nbThreshHit,
+          ewThreshHit,
+          nsThreshHit,
+          evpFlushHere,
+        };
       });
 
       // 2. Smart Pedestrian State Machine (NEVER freezes mid-road!)
@@ -1465,6 +1555,32 @@ export default function Junction3DView({
         rig.strips.wb.material.color.setHex(colorHexForState(lm.ewState));
         rig.strips.sb.material.color.setHex(colorHexForState(lm.nsState));
         rig.strips.nb.material.color.setHex(colorHexForState(lm.nsState));
+
+        // Queue-threshold detector lines (shown only in Pravah Adaptive mode)
+        if (rig.threshLines) {
+          const tl = rig.threshLines;
+          Object.values(tl).forEach((m) => {
+            m.visible = !isFixedMode;
+          });
+          if (!isFixedMode) {
+            if (lm.evpFlushHere) {
+              tl.eb.material.color.setHex(0xf43f5e);
+              tl.eb.material.opacity = 0.7 + 0.3 * Math.abs(Math.sin(clock * 8.0));
+            } else if (lm.ebThreshHit) {
+              tl.eb.material.color.setHex(0xf59e0b);
+              tl.eb.material.opacity = 0.95;
+            } else {
+              tl.eb.material.color.setHex(0x06b6d4);
+              tl.eb.material.opacity = 0.45;
+            }
+            tl.wb.material.color.setHex(lm.wbThreshHit ? 0xf59e0b : 0x06b6d4);
+            tl.wb.material.opacity = lm.wbThreshHit ? 0.95 : 0.45;
+            tl.sb.material.color.setHex(lm.sbThreshHit ? 0xf59e0b : 0x06b6d4);
+            tl.sb.material.opacity = lm.sbThreshHit ? 0.95 : 0.45;
+            tl.nb.material.color.setHex(lm.nbThreshHit ? 0xf59e0b : 0x06b6d4);
+            tl.nb.material.opacity = lm.nbThreshHit ? 0.95 : 0.45;
+          }
+        }
 
         rig.blockerGroup.visible = lm.isBlocked;
         if (lm.isBlocked) {
@@ -1837,6 +1953,9 @@ export default function Junction3DView({
               <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-red-500" /> Bus</span>
               <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-emerald-400" /> Ped (Curb-to-Curb)</span>
               <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-rose-500" /> Ambulance</span>
+              {mode !== 'fixed' && (
+                <span className="flex items-center gap-1"><span className="h-1.5 w-3 rounded-sm bg-cyan-400" /> Threshold</span>
+              )}
             </div>
             <div className="flex items-center gap-1 bg-slate-950/80 backdrop-blur border border-slate-800 rounded px-2 py-1 text-slate-400">
               <Move3d className="w-3 h-3" /> Drag to orbit &bull; Right-drag to pan &bull; Scroll to zoom
