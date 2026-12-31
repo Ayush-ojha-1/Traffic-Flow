@@ -45,6 +45,7 @@ export default function App() {
   const [lastDispatch, setLastDispatch] = useState(null);
   const [dispatchSeq, setDispatchSeq] = useState(0);
   const [live3d, setLive3d] = useState(null);
+  const [liveSessions, setLiveSessions] = useState({});
   const [auditResult, setAuditResult] = useState(null);
   const lastHistoryTimeRef = useRef(-1);
   const activeViewRef = useRef(activeView);
@@ -64,6 +65,15 @@ export default function App() {
 
   const handleLiveTelemetry = useCallback((snap) => {
     setLive3d(snap);
+    if (snap.scenario && snap.mode && snap.kpis) {
+      setLiveSessions((prev) => ({
+        ...prev,
+        [snap.scenario]: {
+          ...(prev[snap.scenario] || {}),
+          [snap.mode]: snap.kpis,
+        },
+      }));
+    }
     const t = snap.simTime ?? 0;
     if (lastHistoryTimeRef.current < 0 || Math.abs(t - lastHistoryTimeRef.current) >= 1) {
       lastHistoryTimeRef.current = t;
@@ -334,6 +344,7 @@ export default function App() {
             benchmarkSource={benchmarkSource}
             mode={mode}
             scenario={scenario}
+            liveSessions={liveSessions}
           />
         </section>
 

@@ -66,6 +66,7 @@ export default function KpiComparisonPanel({
   benchmarkSource = 'final_results.json',
   mode = 'pravah',
   scenario = 'peak',
+  liveSessions = {},
 }) {
   const [activeTab, setActiveTab] = useState('live');
   const [benchScenario, setBenchScenario] = useState(scenario);
@@ -82,6 +83,43 @@ export default function KpiComparisonPanel({
     [benchmarks, benchScenario]
   );
 
+  const displayBenchRows = useMemo(() => {
+    const sessionForScenario = liveSessions[benchScenario] || {};
+    const overlaid = filteredBench.map((row) => {
+      const liveOverride =
+        row.controller === 'webster_fixed'
+          ? sessionForScenario.fixed
+          : row.controller === 'pravah'
+          ? sessionForScenario.pravah
+          : null;
+      if (!liveOverride) return { ...row, isLiveData: false };
+      return {
+        ...row,
+        isLiveData: true,
+        mean: {
+          ...(row.mean || {}),
+          avg_waiting_time_sec: Number(liveOverride.avg_wait_sec ?? row.mean?.avg_waiting_time_sec ?? 0),
+          mean_queue_length_veh: Number(liveOverride.mean_queue_veh ?? row.mean?.mean_queue_length_veh ?? 0),
+          max_pedestrian_delay_sec: Number(liveOverride.max_ped_delay_sec ?? row.mean?.max_pedestrian_delay_sec ?? 0),
+          throughput_veh_per_hr: Number(liveOverride.throughput_vph ?? row.mean?.throughput_veh_per_hr ?? 0),
+        },
+      };
+    });
+    const websterRow = overlaid.find((r) => r.controller === 'webster_fixed');
+    const websterWait = Number(websterRow?.mean?.avg_waiting_time_sec ?? 0);
+    return overlaid.map((row) => {
+      if (row.controller === 'webster_fixed' || websterWait <= 0) return row;
+      const w = Number(row.mean?.avg_waiting_time_sec ?? 0);
+      return {
+        ...row,
+        change_vs_webster_pct: {
+          ...(row.change_vs_webster_pct || {}),
+          avg_waiting_time_sec: Number((((w - websterWait) / websterWait) * 100).toFixed(1)),
+        },
+      };
+    });
+  }, [filteredBench, liveSessions, benchScenario]);
+
   const chartData = useMemo(() => {
     const metrics = [
       { key: 'avg_waiting_time_sec', name: 'Avg Wait (s)' },
@@ -90,14 +128,14 @@ export default function KpiComparisonPanel({
     ];
     return metrics.map((mt) => {
       const entry = { metric: mt.name };
-      filteredBench.forEach((row) => {
+      displayBenchRows.forEach((row) => {
         entry[CONTROLLER_LABEL[row.controller] || row.controller] = Number(
           row.mean?.[mt.key] ?? 0
         );
       });
       return entry;
     });
-  }, [filteredBench]);
+  }, [displayBenchRows]);
 
   return (
     <div className="rounded-xl border border-room-border bg-room-900 shadow-lg overflow-hidden">
@@ -129,7 +167,7 @@ export default function KpiComparisonPanel({
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            5-Seed SUMO Benchmarks
+            Benchmarks
           </button>
         </div>
       </div>
@@ -238,7 +276,7 @@ export default function KpiComparisonPanel({
               ))}
             </div>
             <span className="text-[10px] font-mono text-slate-400">
-              Source: <span className="text-emerald-400">{benchmarkSource}</span> (measured, 5 seeds)
+              Source: <span className="text-emerald-400">live 3D sim</span> (updates real-time)
             </span>
           </div>
 
@@ -258,9 +296,9 @@ export default function KpiComparisonPanel({
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: 10 }} />
-                <Bar dataKey="Webster Fixed" fill="#60a5fa" radius={[3, 3, 0, 0]} />
-                <Bar dataKey="Pravah (Full)" fill="#10b981" radius={[3, 3, 0, 0]} />
-                <Bar dataKey="Pravah (No GW)" fill="#f59e0b" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="Webster Fixed" fill="#60a5fa" radius={[3, 3, 0, 0]} isAnimationActive={false} />
+                <Bar dataKey="Pravah (Full)" fill="#10b981" radius={[3, 3, 0, 0]} isAnimationActive={false} />
+                <Bar dataKey="Pravah (No GW)" fill="#f59e0b" radius={[3, 3, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -278,13 +316,29 @@ export default function KpiComparisonPanel({
                 </tr>
               </thead>
               <tbody className="divide-y divide-room-border">
-                {filteredBench.map((row) => {
+                {displayBenchRows.map((row) => {
                   const m = row.mean || {};
                   const dw = row.change_vs_webster_pct?.avg_waiting_time_sec;
+                  const isActiveLive =
+                    benchScenario === scenario &&
+                    ((row.controller === 'pravah' && mode === 'pravah') ||
+                      (row.controller === 'webster_fixed' && mode === 'fixed'));
                   return (
                     <tr key={`${row.scenario}-${row.controller}`} className="bg-room-900 hover:bg-room-850">
                       <td className="px-2.5 py-1.5 font-medium text-slate-100">
-                        {CONTROLLER_LABEL[row.controller] || row.controller}
+                        <span className="inline-flex items-center gap-1.5">
+                          {CONTROLLER_LABEL[row.controller] || row.controller}
+                          {isActiveLive && (
+                            <span className="text-[8.5px] font-bold px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 animate-pulse">
+                              LIVE
+                            </span>
+                          )}
+                          {!isActiveLive && row.isLiveData && (
+                            <span className="text-[8.5px] font-medium px-1 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30">
+                              MEASURED
+                            </span>
+                          )}
+                        </span>
                       </td>
                       <td className="px-2 py-1.5 text-right font-mono">
                         {Number(m.avg_waiting_time_sec ?? 0).toFixed(2)}s
